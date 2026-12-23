@@ -105,6 +105,11 @@ fun ExercisesScreen(vm: ExercisesViewModel, openExercise: (String) -> Unit, onCr
 @Composable
 fun PickerScreen(vm: ExercisesViewModel, onBack: () -> Unit, onCreate: () -> Unit) {
     val chosen by vm.chosen.collectAsStateWithLifecycle()
+    if (vm.swapping) {
+        return Page(tr("Swap for", "Zamień na"), onBack) { padding ->
+            ExerciseList(vm, padding, onCreate) { row -> ExerciseEntry(row, { vm.swap(row.id, onBack) }) {} }
+        }
+    }
     Page(
         tr("Add exercises", "Dodaj ćwiczenia"), onBack, actions = { IconButton(onCreate) { Icon(Icons.Outlined.Add, tr("Create exercise", "Utwórz ćwiczenie")) } },
         bottomBar = {

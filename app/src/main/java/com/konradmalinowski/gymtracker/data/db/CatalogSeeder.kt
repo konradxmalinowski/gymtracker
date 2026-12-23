@@ -2,15 +2,16 @@ package com.konradmalinowski.gymtracker.data.db
 
 import android.content.Context
 import androidx.room.withTransaction
+import com.konradmalinowski.gymtracker.data.repo.RecordRepository
 import com.konradmalinowski.gymtracker.data.repo.encodeList
 import com.konradmalinowski.gymtracker.data.settings.SettingsRepository
 import com.konradmalinowski.gymtracker.domain.fold
 import dagger.hilt.android.qualifiers.ApplicationContext
+import javax.inject.Inject
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.decodeFromStream
-import javax.inject.Inject
 
 @Serializable
 private data class Catalog(val catalogVersion: String, val exercises: List<CatalogExercise>)
@@ -39,6 +40,7 @@ class CatalogSeeder @Inject constructor(
     @ApplicationContext private val context: Context,
     private val db: GymDatabase,
     private val settings: SettingsRepository,
+    private val records: RecordRepository,
 ) {
     @OptIn(ExperimentalSerializationApi::class)
     suspend fun seedIfNeeded() {
@@ -79,6 +81,7 @@ class CatalogSeeder @Inject constructor(
                 },
             )
         }
+        records.rebuildAll()
         settings.setRaw(VERSION_KEY, BUNDLED_VERSION)
     }
 

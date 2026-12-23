@@ -23,12 +23,15 @@ import com.konradmalinowski.gymtracker.data.settings.SettingKeys
 import com.konradmalinowski.gymtracker.data.settings.SettingsRepository
 import com.konradmalinowski.gymtracker.data.settings.ThemeMode
 import com.konradmalinowski.gymtracker.data.settings.reminderDaysJson
+import com.konradmalinowski.gymtracker.domain.DELOAD_DAYS
 import com.konradmalinowski.gymtracker.domain.LengthUnit
 import com.konradmalinowski.gymtracker.domain.OneRmFormula
 import com.konradmalinowski.gymtracker.domain.WeightUnit
 import com.konradmalinowski.gymtracker.domain.formatClock
 import com.konradmalinowski.gymtracker.domain.hourMinute
+import com.konradmalinowski.gymtracker.domain.isDeload
 import com.konradmalinowski.gymtracker.domain.parseDecimal
+import com.konradmalinowski.gymtracker.domain.short
 import com.konradmalinowski.gymtracker.domain.tr
 import com.konradmalinowski.gymtracker.domain.trimNumber
 import com.konradmalinowski.gymtracker.domain.weekdaysLabel
@@ -54,6 +57,7 @@ import com.konradmalinowski.gymtracker.ui.goals.NotificationNotice
 import com.konradmalinowski.gymtracker.ui.theme.LocalSettings
 import com.konradmalinowski.gymtracker.ui.theme.Numerals
 import dagger.hilt.android.lifecycle.HiltViewModel
+import java.time.LocalDate
 import java.time.LocalTime
 import javax.inject.Inject
 import kotlin.math.abs
@@ -126,6 +130,14 @@ fun SettingsScreen(vm: SettingsViewModel, onBack: () -> Unit, openBackup: () -> 
             ExactAlarmNotice(tr("Without this, Android may announce the end of rest late when the screen is off", "Bez tego Android może zgłosić koniec przerwy z opóźnieniem, gdy ekran jest wyłączony"))
 
             Section(tr("Workout", "Trening"))
+            SwitchEntry(tr("Keep the screen on", "Nie wygaszaj ekranu"), settings.keepScreenOn, tr("While a workout is open", "Gdy trening jest otwarty")) { vm.set(SettingKeys.KEEP_SCREEN_ON, it) }
+            SwitchEntry(tr("Add warm-up sets", "Dodawaj serie rozgrzewkowe"), settings.autoWarmup, tr("Before compound lifts, worked out from the weight you used last time", "Przed ćwiczeniami wielostawowymi, na podstawie ostatniego ciężaru")) { vm.set(SettingKeys.AUTO_WARMUP, it) }
+            val deload = isDeload(settings.deloadUntil, LocalDate.now())
+            SwitchEntry(
+                tr("Deload week", "Tydzień deload"), deload,
+                if (deload) tr("Until ${settings.deloadUntil!!.short()}. New workouts start with fewer sets and about 10% less weight.", "Do ${settings.deloadUntil!!.short()}. Nowe treningi mają mniej serii i około 10% mniejszy ciężar.")
+                else tr("For seven days, workouts start with fewer sets and about 10% less weight", "Przez siedem dni treningi mają mniej serii i około 10% mniejszy ciężar"),
+            ) { vm.set(SettingKeys.DELOAD_UNTIL, if (it) LocalDate.now().plusDays(DELOAD_DAYS - 1).toString() else "") }
             StepperEntry(tr("Ask about a forgotten workout", "Pytaj o zapomniany trening"), "${settings.staleAfterHours} h", tr("After it has been open this long", "Gdy jest otwarty tak długo")) { vm.set(SettingKeys.STALE_HOURS, (settings.staleAfterHours + it).coerceIn(1, 72)) }
             SwitchEntry(tr("Confirm before discarding", "Potwierdzaj odrzucenie"), settings.confirmDiscard) { vm.set(SettingKeys.CONFIRM_DISCARD, it) }
             SwitchEntry(tr("Estimated calories", "Szacowane kalorie"), settings.showCalories, tr("Rough guess from workout length and body weight", "Przybliżenie z czasu treningu i masy ciała")) { vm.set(SettingKeys.SHOW_CALORIES, it) }

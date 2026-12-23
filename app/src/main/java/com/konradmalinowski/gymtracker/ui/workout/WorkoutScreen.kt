@@ -26,6 +26,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
@@ -38,10 +39,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.konradmalinowski.gymtracker.data.db.ActiveStateEntity
@@ -88,6 +91,7 @@ fun WorkoutScreen(
     onBack: () -> Unit,
     onAddExercise: () -> Unit,
     onFinished: () -> Unit,
+    openSwap: (String) -> Unit,
     openExercise: (String) -> Unit,
 ) {
     val state by vm.ui.collectAsStateWithLifecycle()
@@ -114,11 +118,13 @@ fun WorkoutScreen(
     val volume = sets.filter { it.isCompleted }.sumOf { volumeOf(it.type, it.values.weightKg, it.values.reps) }
     fun discard() = vm.discard(onBack)
 
+    val stopwatch by vm.stopwatch.collectAsStateWithLifecycle()
+    KeepScreenOn(settings.keepScreenOn)
     AskForNotifications(ui.timer?.timerDeadlineAt != null)
 
     Page(
         title = session.title,
-        subtitle = if (done == 0) tr("Nothing logged yet", "Nic jeszcze nie zapisano") else tr("$done ${if (done == 1) "set" else "sets"}, ${settings.weightUnit.volume(volume)}", "${count(done, Noun.SET)}, ${settings.weightUnit.volume(volume)}"),
+        subtitle = (if (session.isDeload) tr("Deload, ", "Deload, ") else "") + if (done == 0) tr("Nothing logged yet", "Nic jeszcze nie zapisano") else tr("${count(done, Noun.SET)}, ${settings.weightUnit.volume(volume)}", "${count(done, Noun.SET)}, ${settings.weightUnit.volume(volume)}"),
         onBack = onBack,
         actions = {
             Button({ finishing = true }, shape = MaterialTheme.shapes.small) { Text(tr("Finish", "Zakończ")) }
@@ -131,7 +137,7 @@ fun WorkoutScreen(
                 ),
             )
         },
-        bottomBar = { RestBar(session, ui.timer, settings.defaultRestSeconds, vm) },
+        bottomBar = { RestBar(session, ui.timer, settings.defaultRestSeconds, ui.upNext()?.let { id -> ui.detail.exercises.firstOrNull { it.entry.id == id }?.name }, vm) },
     ) { padding ->
         LazyColumn(contentPadding = padding.plusBottom()) {
             session.notes?.let { notes ->
@@ -140,7 +146,7 @@ fun WorkoutScreen(
             if (ui.detail.exercises.isEmpty()) {
                 item(key = "empty") { Empty(tr("Add your first exercise", "Dodaj pierwsze ćwiczenie"), tr("Sets you log here start from what you lifted last time.", "Serie zaczynają się od tego, co było podniesione ostatnio.")) }
             }
-            exerciseLog(ui, live = true, vm, dialogs, openExercise)
+            exerciseLog(ui, live = true, vm, dialogs, stopwatch, openSwap, openExercise)
             item(key = "add") {
                 Column(Modifier.animateItem()) {
                     Rule()
@@ -191,7 +197,16 @@ private fun AskForNotifications(resting: Boolean) {
 }
 
 @Composable
-private fun RestBar(session: SessionEntity, timer: ActiveStateEntity?, defaultRest: Int, vm: SessionViewModel) {
+private fun KeepScreenOn(on: Boolean) {
+    val view = LocalView.current
+    DisposableEffect(view, on) {
+        view.keepScreenOn = on
+        onDispose { view.keepScreenOn = false }
+    }
+}
+
+@Composable
+private fun RestBar(session: SessionEntity, timer: ActiveStateEntity?, defaultRest: Int, upNext: String?, vm: SessionViewModel) {
     val deadline = timer?.timerDeadlineAt
     val now by rememberNow()
     LaunchedEffect(deadline) {
@@ -202,6 +217,12 @@ private fun RestBar(session: SessionEntity, timer: ActiveStateEntity?, defaultRe
     }
     Surface(color = MaterialTheme.colorScheme.surfaceContainer) {
         Column(Modifier.navigationBarsPadding()) {
+            upNext?.let {
+                Text(
+                    tr("Next: $it", "Następne: $it"), Modifier.padding(start = GUTTER, end = GUTTER, top = 8.dp), style = MaterialTheme.typography.titleSmall,
+                    color = MaterialTheme.colorScheme.primary, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                )
+            }
             if (deadline != null) {
                 val left = ((deadline - now + 999) / 1000).coerceAtLeast(0).toInt()
                 val total = (timer.timerTotalSeconds ?: left).coerceAtLeast(1)

@@ -19,7 +19,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.konradmalinowski.gymtracker.data.repo.nextDay
+import com.konradmalinowski.gymtracker.data.repo.upcomingDay
 import com.konradmalinowski.gymtracker.domain.Noun
 import com.konradmalinowski.gymtracker.domain.count
 import com.konradmalinowski.gymtracker.domain.relative
@@ -111,7 +111,7 @@ fun PlanScreen(vm: PlanViewModel, onBack: () -> Unit, openDay: (String) -> Unit,
                     }
                 }
             }
-            val next = nextDay(days)?.id
+            val next = upcomingDay(days)?.day?.id
             items(days, key = { it.id }) { day ->
                 Column(Modifier.animateItem()) {
                     val status = when {

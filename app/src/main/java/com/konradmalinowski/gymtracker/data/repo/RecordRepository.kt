@@ -7,6 +7,8 @@ import com.konradmalinowski.gymtracker.data.db.SetEntity
 import com.konradmalinowski.gymtracker.data.settings.SettingsRepository
 import com.konradmalinowski.gymtracker.domain.OneRmFormula
 import com.konradmalinowski.gymtracker.domain.RecordKey
+import com.konradmalinowski.gymtracker.domain.RecordType
+import com.konradmalinowski.gymtracker.domain.TrackingType
 import com.konradmalinowski.gymtracker.domain.recordCandidates
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -47,8 +49,13 @@ class RecordRepository @Inject constructor(private val db: GymDatabase, private 
     suspend fun rebuild(exerciseId: String) {
         val formula = settings.current().oneRmFormula
         db.withTransaction {
+            // The added load alone says nothing about a one-rep maximum when the body is lifted too.
+            val bodyweight = db.exercises().find(exerciseId)?.let { TrackingType.of(it.trackingType).isBodyweight } == true
             db.records().clear(exerciseId)
-            db.records().upsert(replayRecords(exerciseId, db.workouts().recordSets(exerciseId), formula, System.currentTimeMillis()))
+            db.records().upsert(
+                replayRecords(exerciseId, db.workouts().recordSets(exerciseId), formula, System.currentTimeMillis())
+                    .filterNot { bodyweight && it.recordType == RecordType.ESTIMATED_1RM.key },
+            )
         }
     }
 

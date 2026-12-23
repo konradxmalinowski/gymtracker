@@ -47,9 +47,11 @@ import com.konradmalinowski.gymtracker.data.repo.SessionDetail
 import com.konradmalinowski.gymtracker.data.repo.setLabels
 import com.konradmalinowski.gymtracker.data.repo.type
 import com.konradmalinowski.gymtracker.data.repo.values
+import com.konradmalinowski.gymtracker.domain.Noun
 import com.konradmalinowski.gymtracker.domain.SetType
 import com.konradmalinowski.gymtracker.domain.WeightUnit
 import com.konradmalinowski.gymtracker.domain.clockTime
+import com.konradmalinowski.gymtracker.domain.count
 import com.konradmalinowski.gymtracker.domain.describeSet
 import com.konradmalinowski.gymtracker.domain.formatDuration
 import com.konradmalinowski.gymtracker.domain.long
@@ -58,8 +60,10 @@ import com.konradmalinowski.gymtracker.domain.tr
 import com.konradmalinowski.gymtracker.domain.trimNumber
 import com.konradmalinowski.gymtracker.ui.components.Confirm
 import com.konradmalinowski.gymtracker.ui.components.Empty
+import com.konradmalinowski.gymtracker.ui.components.Entry
 import com.konradmalinowski.gymtracker.ui.components.Figure
 import com.konradmalinowski.gymtracker.ui.components.GUTTER
+import com.konradmalinowski.gymtracker.ui.components.Hint
 import com.konradmalinowski.gymtracker.ui.components.Loading
 import com.konradmalinowski.gymtracker.ui.components.MenuAction
 import com.konradmalinowski.gymtracker.ui.components.OverflowMenu
@@ -87,6 +91,8 @@ fun SessionScreen(
     onBack: () -> Unit,
     onDeleted: () -> Unit,
     onAddExercise: () -> Unit,
+    openWorkout: (String) -> Unit,
+    openPlanDay: (String) -> Unit,
     openExercise: (String) -> Unit,
 ) {
     val state by vm.ui.collectAsStateWithLifecycle()
@@ -103,7 +109,7 @@ fun SessionScreen(
 
     Page(
         title = if (editing) tr("Edit workout", "Edytuj trening") else session.title,
-        subtitle = if (editing) session.title else "${date.relative()}, ${session.startedAt.clockTime()}",
+        subtitle = if (editing) session.title else listOfNotNull(date.relative(), session.startedAt.clockTime(), "deload".takeIf { session.isDeload }).joinToString(", "),
         onBack = { if (editing && detail.exercises.isNotEmpty()) editing = false else onBack() },
         actions = {
             if (editing) {
@@ -112,6 +118,8 @@ fun SessionScreen(
                 IconButton({ sharing = true }) { Icon(Icons.Outlined.Share, tr("Share workout", "Udostępnij trening")) }
                 OverflowMenu(
                     listOf(
+                        MenuAction(tr("Repeat workout", "Powtórz trening")) { vm.repeat(openWorkout) },
+                        MenuAction(tr("Save as a plan day", "Zapisz jako dzień planu")) { dialog = "plan" },
                         MenuAction(tr("Edit sets", "Edytuj serie")) { editing = true },
                         MenuAction(tr("Rename", "Zmień nazwę")) { dialog = "name" },
                         MenuAction(tr("Change duration", "Zmień czas trwania")) { dialog = "duration" },
@@ -143,7 +151,7 @@ fun SessionScreen(
                 }
             } else {
                 if (detail.exercises.isEmpty()) item(key = "empty") { Empty(tr("What did you do?", "Co było w treningu?"), tr("Add the exercises, then fill in the sets.", "Dodaj ćwiczenia, a potem uzupełnij serie.")) }
-                exerciseLog(ui, live = false, vm, dialogs, openExercise)
+                exerciseLog(ui, live = false, vm, dialogs, openExercise = openExercise)
                 item(key = "add") {
                     Rule()
                     OutlinedButton(onAddExercise, Modifier.fillMaxWidth().padding(GUTTER).heightIn(min = 48.dp), shape = MaterialTheme.shapes.small) { Text(tr("Add exercise", "Dodaj ćwiczenie")) }
@@ -154,6 +162,20 @@ fun SessionScreen(
 
     LogDialogHost(ui, live = false, vm, dialogs)
     when (dialog) {
+        "plan" -> {
+            val plans by vm.planList.collectAsStateWithLifecycle()
+            Sheet(tr("Save as a plan day", "Zapisz jako dzień planu"), { dialog = null }) {
+                Hint(tr("Exercises, sets and reps from this workout become the targets of a new day.", "Ćwiczenia, serie i powtórzenia z tego treningu staną się celami nowego dnia."))
+                plans.forEach { plan -> Entry(plan.name, supporting = count(plan.dayCount, Noun.DAY), onClick = {
+                    dialog = null
+                    vm.saveToPlan(plan.id, session.title, openPlanDay)
+                }) }
+                Entry(tr("New plan", "Nowy plan"), titleColor = MaterialTheme.colorScheme.primary, onClick = {
+                    dialog = null
+                    vm.saveToPlan(null, session.title, openPlanDay)
+                })
+            }
+        }
         "name" -> TextDialog(tr("Rename workout", "Zmień nazwę treningu"), tr("Name", "Nazwa"), session.title, { dialog = null }) { vm.rename(it) }
         "notes" -> TextDialog(tr("Workout note", "Notatka do treningu"), tr("Note", "Notatka"), session.notes.orEmpty(), { dialog = null }, optional = true, lines = 3) { vm.setNotes(it) }
         "duration" -> TextDialog(

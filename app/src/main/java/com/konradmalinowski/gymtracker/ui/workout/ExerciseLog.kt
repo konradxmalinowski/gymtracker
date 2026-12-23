@@ -33,13 +33,20 @@ import androidx.compose.ui.unit.dp
 import com.konradmalinowski.gymtracker.data.db.PlanDayExerciseEntity
 import com.konradmalinowski.gymtracker.data.repo.LoggedExercise
 import com.konradmalinowski.gymtracker.data.repo.setLabels
+import com.konradmalinowski.gymtracker.data.repo.title
 import com.konradmalinowski.gymtracker.data.repo.type
 import com.konradmalinowski.gymtracker.domain.Advice
+import com.konradmalinowski.gymtracker.domain.Noun
 import com.konradmalinowski.gymtracker.domain.SetType
+import com.konradmalinowski.gymtracker.domain.SetValues
 import com.konradmalinowski.gymtracker.domain.Suggestion
+import com.konradmalinowski.gymtracker.domain.SupersetMember
 import com.konradmalinowski.gymtracker.domain.TrackingType
 import com.konradmalinowski.gymtracker.domain.WeightUnit
+import com.konradmalinowski.gymtracker.domain.count
+import com.konradmalinowski.gymtracker.domain.describeSet
 import com.konradmalinowski.gymtracker.domain.formatClock
+import com.konradmalinowski.gymtracker.domain.nextInSuperset
 import com.konradmalinowski.gymtracker.domain.tr
 import com.konradmalinowski.gymtracker.domain.trimNumber
 import com.konradmalinowski.gymtracker.ui.components.Chips
@@ -54,7 +61,7 @@ import com.konradmalinowski.gymtracker.ui.components.TextDialog
 import com.konradmalinowski.gymtracker.ui.theme.LocalSettings
 import com.konradmalinowski.gymtracker.ui.theme.Numerals
 
-val LoggedExercise.name get() = userData?.displayNameOverride ?: exercise?.nameEn ?: entry.exerciseNameSnapshot
+val LoggedExercise.name get() = userData?.displayNameOverride ?: exercise?.title ?: entry.exerciseNameSnapshot
 val LoggedExercise.tracking get() = TrackingType.of(exercise?.trackingType.orEmpty())
 
 fun repRange(min: Int?, max: Int?): String? = when {
@@ -66,7 +73,7 @@ fun targetText(sets: Int?, min: Int?, max: Int?, rpe: Double?, rest: Int?): Stri
     val reps = repRange(min, max)
     val core = when {
         sets != null && reps != null -> "$sets × $reps"
-        sets != null -> if (sets == 1) "1 set" else "$sets sets"
+        sets != null -> count(sets, Noun.SET)
         reps != null -> tr("$reps reps", "$reps powt.")
         else -> null
     }
@@ -76,8 +83,9 @@ fun targetText(sets: Int?, min: Int?, max: Int?, rpe: Double?, rest: Int?): Stri
 
 private fun PlanDayExerciseEntity.text() = targetText(targetSets, targetRepMin, targetRepMax, targetRpe, null)
 
-private fun Suggestion.text(unit: WeightUnit): String? {
-    val load = "${unit.format(weightKg ?: return null)} × ${reps ?: return null}"
+private fun Suggestion.text(tracking: TrackingType, unit: WeightUnit): String? {
+    if (reps == null || (weightKg == null && !tracking.isBodyweight)) return null
+    val load = describeSet(SetValues(weightKg, reps), tracking, unit)
     return when (advice) {
         Advice.FIRST_TIME -> null
         Advice.INCREASE_WEIGHT -> tr("Go up to $load", "Wejdź na $load")
@@ -85,6 +93,14 @@ private fun Suggestion.text(unit: WeightUnit): String? {
         Advice.REPEAT -> tr("Stay at $load", "Zostań przy $load")
     }
 }
+
+/** Entry id of the exercise whose turn it is in the superset being trained. */
+internal fun SessionUi.upNext(): String? = nextInSuperset(
+    detail?.exercises.orEmpty().map { item ->
+        val parents = item.sets.filter { it.parentSetId == null && it.type.counted }
+        SupersetMember(item.entry.id, item.entry.supersetGroup, parents.count { it.isCompleted }, parents.count { !it.isCompleted }, item.sets.filter { it.isCompleted }.maxOfOrNull { it.completedAt ?: 0L })
+    },
+)
 
 /** Which dialog is open for which row. Lives in the screen so it survives the row scrolling away. */
 class LogDialogs {
@@ -97,12 +113,13 @@ class LogDialogs {
 data class PlatesRequest(val weightKg: Double?, val ezBar: Boolean)
 
 /** The exercises of one workout as ruled tables. Used while training and when editing a finished workout. */
-fun LazyListScope.exerciseLog(ui: SessionUi, live: Boolean, vm: SessionViewModel, dialogs: LogDialogs, openExercise: (String) -> Unit) {
+fun LazyListScope.exerciseLog(ui: SessionUi, live: Boolean, vm: SessionViewModel, dialogs: LogDialogs, stopwatch: Pair<String, Long>? = null, openSwap: (String) -> Unit = {}, openExercise: (String) -> Unit) {
+    val upNext = if (live) ui.upNext() else null
     val exercises = ui.detail?.exercises.orEmpty()
     exercises.forEachIndexed { position, item ->
         val inSuperset = item.entry.supersetGroup != null
         item(key = "head-${item.entry.id}", contentType = "head") {
-            ExerciseHead(item, position, exercises, ui, live, inSuperset, vm, dialogs, openExercise)
+            ExerciseHead(item, position, exercises, ui, live, inSuperset, item.entry.id == upNext, vm, dialogs, openSwap, openExercise)
         }
         val labels = setLabels(item.sets)
         val last = ui.last[item.entry.exerciseId].orEmpty()
@@ -121,6 +138,9 @@ fun LazyListScope.exerciseLog(ui: SessionUi, live: Boolean, vm: SessionViewModel
                     if (hapticsOn) haptics.performHapticFeedback(HapticFeedbackType.Confirm)
                     vm.complete(set, values) { if (hapticsOn) haptics.performHapticFeedback(HapticFeedbackType.LongPress) }
                 },
+                stopwatch = stopwatch?.takeIf { it.first == set.id }?.second,
+                onStart = { vm.startStopwatch(set.id) },
+                onStop = { values -> vm.stopStopwatch(set, values) { if (hapticsOn) haptics.performHapticFeedback(HapticFeedbackType.LongPress) } },
                 onUncomplete = { vm.uncomplete(set.id) },
                 onOptions = { dialogs.set = set.id },
                 onPlates = { dialogs.plates = PlatesRequest(it, item.exercise?.equipmentSlug == "e-z curl bar") },
@@ -156,8 +176,10 @@ private fun LazyItemScope.ExerciseHead(
     ui: SessionUi,
     live: Boolean,
     inSuperset: Boolean,
+    upNext: Boolean,
     vm: SessionViewModel,
     dialogs: LogDialogs,
+    openSwap: (String) -> Unit,
     openExercise: (String) -> Unit,
 ) = Column(Modifier.animateItem().supersetMark(inSuperset)) {
     val unit = LocalSettings.current.weightUnit
@@ -171,12 +193,15 @@ private fun LazyItemScope.ExerciseHead(
             val target = ui.targets[item.entry.exerciseId]?.text()?.let { tr("Target $it", "Cel $it") }
             val rest = item.entry.restSecondsOverride?.let { tr("rest ${formatClock(it)}", "przerwa ${formatClock(it)}") }
             val line = listOfNotNull(tr("Superset", "Superseria").takeIf { inSuperset }, target, rest.takeIf { live }).joinToString(", ").replace(tr("Superset, Target", "Superseria, cel"), tr("Superset, target", "Superseria, cel"))
+            if (upNext) Text(tr("Next in the superset", "Teraz w superserii"), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
             if (line.isNotEmpty()) Text(line, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         val next = all.getOrNull(position + 1)
         OverflowMenu(
             buildList {
                 add(MenuAction(if (item.entry.note == null) tr("Add note", "Dodaj notatkę") else tr("Edit note", "Edytuj notatkę")) { dialogs.note = item })
+                if (live) add(MenuAction(tr("Swap for a similar one", "Zamień na podobne")) { openSwap(item.entry.id) })
+                if (live && item.tracking == TrackingType.WEIGHT_REPS) add(MenuAction(tr("Add warm-up sets", "Dodaj serie rozgrzewkowe")) { vm.addWarmup(item.entry.id) })
                 if (live) add(MenuAction(tr("Rest time", "Czas przerwy")) { dialogs.rest = item })
                 if (next != null && (!inSuperset || next.entry.supersetGroup != item.entry.supersetGroup)) {
                     add(MenuAction(tr("Superset with ${next.name}", "Superseria z: ${next.name}")) { vm.supersetWithNext(item.entry.id) })
@@ -191,7 +216,7 @@ private fun LazyItemScope.ExerciseHead(
         Text(it, Modifier.padding(horizontal = GUTTER, vertical = 2.dp), style = MaterialTheme.typography.bodyMedium)
     }
     val suggestion = ui.suggestions[item.entry.exerciseId]
-    val advice = suggestion?.text(unit)
+    val advice = suggestion?.text(item.tracking, unit)
     val open = item.sets.any { !it.isCompleted && it.parentSetId == null }
     if (live && open && advice != null) {
         Row(Modifier.fillMaxWidth().padding(start = GUTTER, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {

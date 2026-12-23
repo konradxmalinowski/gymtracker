@@ -7,15 +7,31 @@ import com.konradmalinowski.gymtracker.data.db.PlanDayExerciseEntity
 import com.konradmalinowski.gymtracker.data.db.PlanDayRow
 import com.konradmalinowski.gymtracker.data.db.PlanEntity
 import com.konradmalinowski.gymtracker.domain.newId
+import com.konradmalinowski.gymtracker.domain.toLocalDate
 import com.konradmalinowski.gymtracker.domain.tr
+import java.time.LocalDate
 import javax.inject.Inject
 import javax.inject.Singleton
 
-/** The day after the one trained last, wrapping around. A plan nobody has started yet begins with day one. */
-fun nextDay(days: List<PlanDayRow>): PlanDayRow? {
+/** [date] is set when the plan follows the calendar. */
+data class UpcomingDay(val day: PlanDayRow, val date: LocalDate? = null)
+
+/**
+ * Days pinned to weekdays follow the calendar, skipping one already trained today. Otherwise it is the day after the one trained last,
+ * wrapping around, and a plan nobody has started yet begins with day one.
+ */
+fun upcomingDay(days: List<PlanDayRow>, today: LocalDate = LocalDate.now()): UpcomingDay? {
     val usable = days.filter { it.exerciseCount > 0 }.ifEmpty { days }
-    val last = usable.filter { it.lastDone != null }.maxByOrNull { it.lastDone!! } ?: return usable.firstOrNull()
-    return usable[(usable.indexOf(last) + 1) % usable.size]
+    if (usable.any { it.weekdays != 0 }) {
+        for (offset in 0L..7L) {
+            val date = today.plusDays(offset)
+            val bit = 1 shl (date.dayOfWeek.value - 1)
+            val day = usable.firstOrNull { it.weekdays and bit != 0 && !(offset == 0L && it.lastDone?.toLocalDate() == today) }
+            if (day != null) return UpcomingDay(day, date)
+        }
+    }
+    val last = usable.filter { it.lastDone != null }.maxByOrNull { it.lastDone!! } ?: return usable.firstOrNull()?.let { UpcomingDay(it) }
+    return UpcomingDay(usable[(usable.indexOf(last) + 1) % usable.size])
 }
 
 @Singleton
@@ -109,6 +125,28 @@ class PlanRepository @Inject constructor(private val db: GymDatabase) {
                 )
             },
         )
+    }
+
+    /** Turns a finished workout into a plan day: its working sets and the reps done become the targets. */
+    suspend fun addDayFromSession(planId: String, sessionId: String, name: String): String = db.withTransaction {
+        val dayId = addDay(planId, name)
+        val sets = db.workouts().sessionSets(sessionId).filter { it.isCompleted && it.parentSetId == null && it.type.counted }.groupBy { it.sessionExerciseId }
+        dao.upsertExercises(
+            db.workouts().exercises(sessionId).mapIndexed { i, entry ->
+                val done = sets[entry.id].orEmpty()
+                val reps = done.mapNotNull { it.reps }
+                PlanDayExerciseEntity(
+                    planDayId = dayId, exerciseId = entry.exerciseId, sortOrder = i, targetSets = done.size.coerceAtLeast(1),
+                    targetRepMin = reps.minOrNull(), targetRepMax = reps.maxOrNull(), restSeconds = entry.restSecondsOverride,
+                    supersetGroup = entry.supersetGroup, createdAt = now(), updatedAt = now(),
+                )
+            },
+        )
+        dayId
+    }
+
+    suspend fun setWeekdays(dayId: String, mask: Int) = db.withTransaction {
+        dao.day(dayId)?.let { dao.upsertDays(listOf(it.copy(weekdays = mask, updatedAt = now()))) }
     }
 
     suspend fun editExercise(id: String, edit: (PlanDayExerciseEntity) -> PlanDayExerciseEntity) = db.withTransaction {

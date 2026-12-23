@@ -37,7 +37,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.konradmalinowski.gymtracker.data.repo.isDone
-import com.konradmalinowski.gymtracker.data.repo.nextDay
+import com.konradmalinowski.gymtracker.data.repo.upcomingDay
 import com.konradmalinowski.gymtracker.domain.Noun
 import com.konradmalinowski.gymtracker.domain.WEEKDAY_SHORT
 import com.konradmalinowski.gymtracker.domain.clockTime
@@ -116,7 +116,8 @@ fun TodayScreen(
 @Composable
 private fun StartBlock(ui: TodayUi, vm: TodayViewModel, openWorkout: (String) -> Unit, openPlans: () -> Unit, openPlanDay: (String) -> Unit) {
     var choosing by rememberSaveable { mutableStateOf(false) }
-    val next = nextDay(ui.days)
+    val upcoming = upcomingDay(ui.days, ui.today)
+    val next = upcoming?.day
     val label = MaterialTheme.typography.bodyLarge
     val quiet = MaterialTheme.colorScheme.onSurfaceVariant
     Column(Modifier.fillMaxWidth().padding(horizontal = GUTTER, vertical = 16.dp)) {
@@ -127,7 +128,8 @@ private fun StartBlock(ui: TodayUi, vm: TodayViewModel, openWorkout: (String) ->
                 MainButton(tr("Resume workout", "Wróć do treningu")) { openWorkout(ui.active.id) }
             }
             next != null -> {
-                Text(tr("Next in ${ui.plan?.name}", "Następny w planie ${ui.plan?.name}"), style = label, color = quiet)
+                val day = upcoming.date?.let { it.relative(ui.today) }
+                Text(if (day != null) "$day, ${ui.plan?.name}" else tr("Next in ${ui.plan?.name}", "Następny w planie ${ui.plan?.name}"), style = label, color = quiet)
                 Text(next.name, style = MaterialTheme.typography.headlineLarge)
                 Text(
                     next.exerciseNames ?: tr("This day has no exercises yet.", "Ten dzień nie ma jeszcze ćwiczeń."), Modifier.padding(top = 4.dp),

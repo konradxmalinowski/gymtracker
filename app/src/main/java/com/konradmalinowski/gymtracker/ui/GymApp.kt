@@ -96,14 +96,16 @@ import com.konradmalinowski.gymtracker.ui.workout.SessionScreen
 import com.konradmalinowski.gymtracker.ui.workout.WorkoutScreen
 import com.konradmalinowski.gymtracker.ui.workout.rememberNow
 
-private class TopLevel(val route: Any, val label: String, val icon: ImageVector, val selected: ImageVector)
+private class TopLevel(val route: Any, private val en: String, private val pl: String, val icon: ImageVector, val selected: ImageVector) {
+    val label get() = tr(en, pl)
+}
 
 private val TOP_LEVEL = listOf(
-    TopLevel(TodayRoute, tr("Today", "Dzisiaj"), Icons.Outlined.Today, Icons.Filled.Today),
-    TopLevel(PlansRoute, tr("Plans", "Plany"), Icons.Outlined.ViewList, Icons.Filled.ViewList),
-    TopLevel(ExercisesRoute, tr("Exercises", "Ćwiczenia"), Icons.Outlined.FitnessCenter, Icons.Filled.FitnessCenter),
-    TopLevel(GoalsRoute, tr("Goals", "Cele"), Icons.Outlined.TaskAlt, Icons.Filled.TaskAlt),
-    TopLevel(ProgressRoute, tr("Progress", "Postępy"), Icons.Outlined.Insights, Icons.Filled.Insights),
+    TopLevel(TodayRoute, "Today", "Dzisiaj", Icons.Outlined.Today, Icons.Filled.Today),
+    TopLevel(PlansRoute, "Plans", "Plany", Icons.Outlined.ViewList, Icons.Filled.ViewList),
+    TopLevel(ExercisesRoute, "Exercises", "Ćwiczenia", Icons.Outlined.FitnessCenter, Icons.Filled.FitnessCenter),
+    TopLevel(GoalsRoute, "Goals", "Cele", Icons.Outlined.TaskAlt, Icons.Filled.TaskAlt),
+    TopLevel(ProgressRoute, "Progress", "Postępy", Icons.Outlined.Insights, Icons.Filled.Insights),
 )
 
 @Composable
@@ -209,12 +211,13 @@ private fun GymNavHost(nav: NavHostController) {
             val id = it.toRoute<WorkoutRoute>().sessionId
             WorkoutScreen(
                 hiltViewModel(), { nav.popBackStack<WorkoutRoute>(inclusive = true) }, { go(PickerRoute(sessionId = id)) },
-                { nav.navigate(SessionRoute(id, justFinished = true)) { popUpTo<WorkoutRoute> { inclusive = true } } }, exercise,
+                { nav.navigate(SessionRoute(id, justFinished = true)) { popUpTo<WorkoutRoute> { inclusive = true } } },
+                { go(PickerRoute(swapEntryId = it)) }, exercise,
             )
         }
         composable<SessionRoute> {
             val route = it.toRoute<SessionRoute>()
-            SessionScreen(hiltViewModel(), route.justFinished, back, { nav.popBackStack<SessionRoute>(inclusive = true) }, { go(PickerRoute(sessionId = route.sessionId)) }, exercise)
+            SessionScreen(hiltViewModel(), route.justFinished, back, { nav.popBackStack<SessionRoute>(inclusive = true) }, { go(PickerRoute(sessionId = route.sessionId)) }, workout, { nav.navigate(PlanDayRoute(it)) }, exercise)
         }
 
         composable<GoalsRoute> { GoalsScreen(hiltViewModel(), { go(GoalFormRoute(it)) }, { go(RemindersRoute) }) }

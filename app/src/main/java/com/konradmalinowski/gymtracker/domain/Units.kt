@@ -85,7 +85,7 @@ fun describeSet(v: SetValues, tracking: TrackingType, unit: WeightUnit): String 
     val weight = v.weightKg?.takeIf { it > 0 }
     val time = v.durationSeconds?.takeIf { it > 0 }?.let(::formatClock)
     return when {
-        tracking.hasDistance -> listOfNotNull(v.distanceM?.let(::formatDistance), time).joinToString(tr(" in ", " w "))
+        tracking.hasDistance && (v.distanceM != null || time != null) -> listOfNotNull(v.distanceM?.let(::formatDistance), time).joinToString(tr(" in ", " w "))
         time != null -> if (weight != null) tr("${unit.format(weight)} for $time", "${unit.format(weight)} przez $time") else time
         weight != null && tracking.isBodyweight -> "+${unit.format(weight)} × ${v.reps ?: 0}"
         weight != null -> "${unit.format(weight)} × ${v.reps ?: 0}"
