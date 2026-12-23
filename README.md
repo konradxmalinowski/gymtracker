@@ -2,6 +2,8 @@
 
 Offline workout log for Android. Plans, sets, rest timer, records, body measurements, daily goals and reminders. No account and no server: your data stays on the phone. The app goes online only to look for its own updates.
 
+[![CI](https://github.com/konradxmalinowski/gymtracker/actions/workflows/ci.yml/badge.svg)](https://github.com/konradxmalinowski/gymtracker/actions/workflows/ci.yml)
+
 **[Download the latest APK](https://github.com/konradxmalinowski/gymtracker/releases/latest)** (Android 8.0 or newer)
 
 ## What it does
@@ -50,8 +52,16 @@ Without that file the release build uses the debug key. It runs, but it cannot u
 
 ## Stack
 
-Kotlin, Jetpack Compose with Material 3, Room, DataStore, Navigation Compose, Hilt, Coroutines. [CLAUDE.md](CLAUDE.md) describes how the code is laid out. `docs/`, `plans/` and `reports/` are the history of the earlier Expo app and do not describe this code.
+Kotlin, Jetpack Compose with Material 3, Room, DataStore, Navigation Compose, Hilt, Coroutines. [CLAUDE.md](CLAUDE.md) describes how the code is laid out. [docs/expo](docs/expo) is the history of the earlier Expo app and does not describe this code.
 
 ## Exercise data
 
 The library merges six open databases. Sources, authors and licences are in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md), and [tools/catalog](tools/catalog/README.md) explains how to rebuild it. `exercises.catalog.json` and `exercises.notes.pl.json` are shared under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
+
+## Contributing
+
+Bug reports, ideas, translations and pull requests are welcome. Start with [CONTRIBUTING.md](CONTRIBUTING.md). Please report security problems privately, as described in [SECURITY.md](SECURITY.md).
+
+## Licence
+
+The code is under the [MIT License](LICENSE). The exercise library has its own licence, described above.
