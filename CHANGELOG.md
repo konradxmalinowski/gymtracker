@@ -5,6 +5,32 @@ All notable changes to this project are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.2.0] - 2026-12-23
+
+Installs over earlier 2.x versions and keeps all data.
+
+### Added
+
+- Updates inside the app: Settings > Updates finds a new version, downloads it
+  and hands it to Android to install. A daily check, which can be switched off,
+  shows a new version on the Today screen
+- A new goal comes with a reminder, at 18:00 unless you pick another time. One
+  switch in the goal form turns it off, and editing an older goal can add one
+- Exercise library grown from 873 to 2791 exercises, merged from six open
+  databases without repeats, all with Polish names. The added ones have no
+  pictures, because the licences do not allow it
+- Short descriptions in Polish for about 700 exercises
+- Settings > Exercise sources lists where the library comes from
+
+### Changed
+
+- Search puts the closest names first, then exercises with pictures
+- New main colour: teal instead of raspberry, in the app, widget and icon
+- The app now has internet access, used only to ask GitHub for the latest
+  release and to download it. No personal data is sent
+- A goal's reminders follow its name, icon and days, stay silent when the goal
+  is done or paused, and are deleted together with the goal
+
 ## [2.1.1] - 2026-12-23
 
 Installs over earlier 2.x versions and keeps all data.

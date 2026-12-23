@@ -3,6 +3,6 @@
     <color name="window_background">#121418</color>
     <color name="widget_text">#E9ECF1</color>
     <color name="widget_quiet">#AEB6C3</color>
-    <color name="widget_accent">#FF7A9F</color>
-    <color name="widget_on_accent">#4A0019</color>
+    <color name="widget_accent">#5CCFE0</color>
+    <color name="widget_on_accent">#00363F</color>
 </resources>

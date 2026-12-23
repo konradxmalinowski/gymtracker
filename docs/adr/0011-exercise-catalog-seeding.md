@@ -4,6 +4,9 @@
 - Date: 2026-08-04
 - Accepted: 2026-08-04. The stakeholder chose full imagery bundling (option A below).
   Nothing in this ADR remains open.
+- Amended: 2026-12-23. Since 2.2.0 the catalog merges six databases, see
+  `tools/catalog/README.md` and `THIRD_PARTY_NOTICES.md`. Exercises added by the merge
+  have no bundled pictures, because their licences do not allow it.
 
 ## Context
 

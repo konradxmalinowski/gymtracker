@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -19,11 +20,13 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
 import androidx.health.connect.client.HealthConnectClient
 import androidx.health.connect.client.PermissionController
 import androidx.lifecycle.ViewModel
+import com.konradmalinowski.gymtracker.BuildConfig
 import com.konradmalinowski.gymtracker.data.repo.RecordRepository
 import com.konradmalinowski.gymtracker.data.settings.DeviceKeys
 import com.konradmalinowski.gymtracker.data.settings.LanguageChoice
@@ -120,7 +123,7 @@ private val KG_PLATES = listOf(25.0, 20.0, 15.0, 10.0, 5.0, 2.5, 2.0, 1.25, 1.0,
 private val LB_PLATES = listOf(45.0, 35.0, 25.0, 10.0, 5.0, 2.5, 1.25)
 
 @Composable
-fun SettingsScreen(vm: SettingsViewModel, onBack: () -> Unit, openBackup: () -> Unit) {
+fun SettingsScreen(vm: SettingsViewModel, onBack: () -> Unit, openBackup: () -> Unit, openUpdates: () -> Unit) {
     val settings = LocalSettings.current
     val unit = settings.weightUnit
     val context = LocalContext.current
@@ -139,7 +142,7 @@ fun SettingsScreen(vm: SettingsViewModel, onBack: () -> Unit, openBackup: () -> 
             Choice(tr("Language", "Język")) {
                 Segments(LanguageChoice.entries, language, { it.label }) { if (it != language && LanguageChoice.set(context, it)) activity?.recreate() }
             }
-            Hint(tr("Exercise instructions are available in English only.", "Instrukcje wykonania ćwiczeń są tylko po angielsku."))
+            Hint(tr("Step-by-step exercise instructions are in English only.", "Instrukcje ćwiczeń krok po kroku są tylko po angielsku."))
             Choice(tr("Theme", "Motyw")) { Segments(ThemeMode.entries, settings.theme, { it.label }) { vm.set(SettingKeys.THEME, it.key) } }
             SwitchEntry(tr("Vibrate on touch", "Wibracja przy dotyku"), settings.haptics, tr("A short tick when you complete a set", "Krótki impuls po zaliczeniu serii")) { vm.set(SettingKeys.HAPTICS, it) }
 
@@ -201,11 +204,13 @@ fun SettingsScreen(vm: SettingsViewModel, onBack: () -> Unit, openBackup: () -> 
             Section(tr("Data", "Dane"))
             Entry(tr("Backup and import", "Kopia i import"), supporting = tr("Copies, export and moving to another phone", "Kopie, eksport i przenoszenie na inny telefon"), onClick = openBackup)
             Section(tr("About", "O aplikacji"))
-            val version = remember { context.packageManager.getPackageInfo(context.packageName, 0).versionName }
-            Entry("GymTracker $version", supporting = tr("Works offline. No account, ads or tracking.", "Działa bez internetu. Bez konta, reklam i śledzenia."))
+            Entry(tr("Updates", "Aktualizacje"), supporting = tr("Check for a new version and install it", "Sprawdź i zainstaluj nową wersję"), onClick = openUpdates)
+            Entry(tr("Exercise sources", "Źródła ćwiczeń"), supporting = tr("Who made the library, and its licences", "Autorzy bazy ćwiczeń i licencje"), onClick = { dialog = "sources" })
+            Entry("GymTracker ${BuildConfig.VERSION_NAME}", supporting = tr("Works offline. No account, ads or tracking.", "Działa bez internetu. Bez konta, reklam i śledzenia."))
         }
     }
     when (dialog) {
+        "sources" -> SourcesDialog { dialog = null }
         "rest" -> RestDialog(settings.defaultRestSeconds, { dialog = null }, clearLabel = null) { it?.let { seconds -> vm.set(SettingKeys.DEFAULT_REST, seconds) } }
         "time" -> TimeDialog(LocalTime.parse(settings.reminderTime), { dialog = null }) { vm.setReminder(true, settings.reminderDays, it.format(hourMinute)) }
         "plate" -> TextDialog(
@@ -244,3 +249,28 @@ private fun HealthSection(vm: SettingsViewModel) {
         if (it) read.launch(setOf(READ_WEIGHT)) else vm.set(DeviceKeys.HEALTH_WEIGHT, false)
     }
 }
+
+@Composable
+private fun SourcesDialog(onDismiss: () -> Unit) {
+    val uriHandler = LocalUriHandler.current
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        confirmButton = { TextButton(onDismiss) { Text(tr("Close", "Zamknij")) } },
+        dismissButton = { TextButton({ runCatching { uriHandler.openUri(NOTICES_URL) } }) { Text(tr("Full notices", "Pełne informacje")) } },
+        title = { Text(tr("Exercise sources", "Źródła ćwiczeń")) },
+        text = {
+            Text(
+                tr("The library merges these open databases. Entries were combined, corrected and given Polish names.", "Baza łączy poniższe otwarte zbiory. Wpisy zostały scalone, poprawione i dostały polskie nazwy.") +
+                    "\n\nFree Exercise DB (Unlicense), " + tr("also the pictures", "także zdjęcia") + "\n$SOURCES\n\n" + tr("The merged library is shared under CC BY-SA 4.0.", "Połączona baza jest udostępniana na licencji CC BY-SA 4.0."),
+                Modifier.verticalScroll(rememberScrollState()),
+            )
+        },
+    )
+}
+
+private const val NOTICES_URL = "https://github.com/konradxmalinowski/gymtracker/blob/main/THIRD_PARTY_NOTICES.md"
+private const val SOURCES = """Exercise data by MoveKit (https://movekit.com), licensed under CC BY 4.0
+OpenExerciseDB, in part from wger.de (CC BY-SA 4.0)
+Exercises Library by Hasan Emir Yıldırım (MIT)
+Exercises DB by Kinetic.place (MIT)
+Open ExerciseDB by Glowupp-app (MIT)"""

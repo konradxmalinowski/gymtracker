@@ -4,7 +4,7 @@
     <color name="window_background">#F7F8FA</color>
     <color name="widget_text">#16181D</color>
     <color name="widget_quiet">#4A5362</color>
-    <color name="widget_accent">#C4124A</color>
+    <color name="widget_accent">#0B6E7F</color>
     <color name="widget_on_accent">#FFFFFF</color>
     <color name="launcher_background">#16181D</color>
 </resources>

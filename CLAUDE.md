@@ -17,10 +17,11 @@ GymTracker: offline workout log, native Android (Kotlin, Compose, Material 3). O
 | Package | Contents |
 | --- | --- |
 | `domain` | Pure Kotlin: units, one-rep max, records, progression, plates, dates. No Android imports. |
-| `data/db` | Room entities, DAOs, the `v_working_set` view, catalog seeding from `assets/exercises.catalog.json` |
+| `data/db` | Room entities, DAOs, the `v_working_set` view, catalog seeding from `assets/exercises.catalog.json` (built by `tools/catalog/build.py`, never edited by hand) |
 | `data/repo` | Repositories, the only callers of DAOs besides transfer |
 | `data/settings` | Typed settings over DataStore |
 | `data/transfer` | JSON backup, CSV export, import, migration of the Expo database |
+| `update` | Finds the latest GitHub release, downloads the APK and hands it to `PackageInstaller` |
 | `notifications` | Rest timer and reminders (AlarmManager, receivers) |
 | `ui` | One package per area; screen and ViewModel side by side. Shared pieces in `ui/components`, tokens in `ui/theme`. |
 
@@ -36,12 +37,13 @@ Flow: DAO `Flow` -> repository -> ViewModel `StateFlow` -> composable. ViewModel
 - The JSON backup must stay readable by older exports. Change `BackupCodec` only together with `TransferTest`.
 - Changing an entity means a new database version, a Room migration and the exported schema in `app/schemas`. Never use a destructive migration; users have no server copy.
 - `workout_active_state` and the saved sets let a workout survive process death. Write each set when it is logged, not when the workout ends.
-- The app has no `INTERNET` permission. Keep it that way. Health Connect is optional and off by default; it may use only `WRITE_EXERCISE` and `READ_WEIGHT`.
+- `INTERNET` and `REQUEST_INSTALL_PACKAGES` are there only for the `update` package, which reads the latest GitHub release and sends no user data. Nothing else may go online. Each release needs a `vX.Y.Z` tag, one APK signed with the release key and a higher `versionCode`.
+- Health Connect is optional and off by default; it may use only `WRITE_EXERCISE` and `READ_WEIGHT`.
 - A plan file (`PlanFile`) carries no ids and no history. Exercises are matched by slug, then by name.
 
 ## UI
 
-- Direction: a logbook on a squat rack. Tabular condensed numerals, hairline rules, flat surfaces, small radii. Raspberry is the accent, green means completed, amber means a record. Do not use those colours for anything else.
+- Direction: a logbook on a squat rack. Tabular condensed numerals, hairline rules, flat surfaces, small radii. Teal is the accent, green means completed, amber means a record. Do not use those colours for anything else.
 - Colours, type and shapes come from `ui/theme/Theme.kt`, never from literals in a screen. The splash screen and the widget are drawn outside Compose and use `res/values/colors.xml`; keep it equal to the theme.
 - Touch targets are at least 48dp and text meets WCAG AA in both themes. Check 360dp width at 150% font size.
 - Strings are inline and bilingual: `tr("English", "Polski")`. Count nouns with `count(n, Noun.X)`, because Polish has three plural forms. Polish texts avoid gendered forms. Only the widget and shortcuts use `res/values` and `values-pl`. No em or en dashes.

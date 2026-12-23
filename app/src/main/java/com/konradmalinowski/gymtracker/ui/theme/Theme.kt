@@ -23,11 +23,11 @@ import com.konradmalinowski.gymtracker.data.settings.Settings
 import com.konradmalinowski.gymtracker.data.settings.ThemeMode
 
 private val LightColors = lightColorScheme(
-    primary = Color(0xFFC4124A),
+    primary = Color(0xFF0B6E7F),
     onPrimary = Color.White,
-    primaryContainer = Color(0xFFFFD9E0),
-    onPrimaryContainer = Color(0xFF3F0016),
-    inversePrimary = Color(0xFFFF7A9F),
+    primaryContainer = Color(0xFFC9EDF3),
+    onPrimaryContainer = Color(0xFF00363F),
+    inversePrimary = Color(0xFF5CCFE0),
     secondary = Color(0xFF4A5362),
     onSecondary = Color.White,
     secondaryContainer = Color(0xFFDDE2EB),
@@ -61,11 +61,11 @@ private val LightColors = lightColorScheme(
 )
 
 private val DarkColors = darkColorScheme(
-    primary = Color(0xFFFF7A9F),
-    onPrimary = Color(0xFF4A0019),
-    primaryContainer = Color(0xFF6B1230),
-    onPrimaryContainer = Color(0xFFFFD9E0),
-    inversePrimary = Color(0xFFC4124A),
+    primary = Color(0xFF5CCFE0),
+    onPrimary = Color(0xFF00363F),
+    primaryContainer = Color(0xFF0A4A56),
+    onPrimaryContainer = Color(0xFFC9EDF3),
+    inversePrimary = Color(0xFF0B6E7F),
     secondary = Color(0xFFB9C2D1),
     onSecondary = Color(0xFF232A35),
     secondaryContainer = Color(0xFF39414E),
@@ -127,12 +127,12 @@ data class GymColors(val record: Color, val recordContainer: Color, val series: 
 private val LightGym = GymColors(
     record = Color(0xFF8A5A00),
     recordContainer = Color(0xFFFBEBC8),
-    series = listOf(Color(0xFFF3C3CF), Color(0xFFE58AA2), Color(0xFFD44A72), Color(0xFFA30D3C)),
+    series = listOf(Color(0xFFB5DEE5), Color(0xFF6DB8C5), Color(0xFF2A8FA0), Color(0xFF075563)),
 )
 private val DarkGym = GymColors(
     record = Color(0xFFF2C14E),
     recordContainer = Color(0xFF3A2E10),
-    series = listOf(Color(0xFF5A2437), Color(0xFF93405C), Color(0xFFCF5F82), Color(0xFFFF9DB7)),
+    series = listOf(Color(0xFF14424B), Color(0xFF237180), Color(0xFF38A1B3), Color(0xFF8FE3F0)),
 )
 
 private val LocalGymColors = staticCompositionLocalOf { LightGym }

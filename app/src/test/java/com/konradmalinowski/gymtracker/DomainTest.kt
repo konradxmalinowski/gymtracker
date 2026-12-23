@@ -106,4 +106,12 @@ class DomainTest {
         assertEquals(listOf("Dip", "Row", "Squat", "Curl"), filterExercises(rows, ExerciseFilter()).map { it.name })
         assertEquals(listOf("Squat"), filterExercises(rows, ExerciseFilter(query = "squ")).map { it.name })
     }
+
+    @Test
+    fun `search puts the closest names first and pictures before no pictures`() {
+        fun row(name: String, images: String = "[]", other: String = "") =
+            ExerciseRow(name, name, "${name.lowercase()} $other", "catalog", null, null, null, null, null, "weight_reps", images, false, null, null)
+        val rows = listOf(row("Chin-Up", """["a"]""", "pull up"), row("Archer Pull Up"), row("Weighted Pull Up", """["b"]"""), row("Pull Up"))
+        assertEquals(listOf("Pull Up", "Weighted Pull Up", "Archer Pull Up", "Chin-Up"), filterExercises(rows, ExerciseFilter(query = "pull up")).map { it.name })
+    }
 }

@@ -156,6 +156,18 @@ fun NotificationNotice() {
     }
 }
 
+@Composable
+fun ReminderWhen(type: String, onType: (String) -> Unit, time: String, onTime: (String) -> Unit, interval: Int, onInterval: (Int) -> Unit) {
+    var picking by rememberSaveable { mutableStateOf(false) }
+    Segments(listOf(REMINDER_SCHEDULED, REMINDER_INTERVAL), type, { if (it == REMINDER_SCHEDULED) tr("At a set time", "O stałej porze") else tr("Repeating", "Cyklicznie") }, Modifier.padding(horizontal = GUTTER), onType)
+    if (type == REMINDER_SCHEDULED) Entry(tr("Time", "Czas"), onClick = { picking = true }, trailing = { Text(time, style = Numerals.medium) })
+    else {
+        Chips((INTERVALS + interval).distinct().sorted(), { it == interval }, { tr("Every ${intervalText(it)}", "Co ${intervalText(it)}") }, Modifier.padding(horizontal = GUTTER), onInterval)
+        Hint(tr("Repeats between 08:00 and 22:00.", "Powtarza się od 08:00 do 22:00."))
+    }
+    if (picking) TimeDialog(LocalTime.parse(time), { picking = false }) { onTime(it.format(hourMinute)) }
+}
+
 private val INTERVALS = listOf(15, 30, 45, 60, 90, 120, 180, 240)
 
 @Composable
@@ -173,7 +185,6 @@ fun ReminderFormScreen(vm: ReminderFormViewModel, onBack: () -> Unit) {
     var tried by rememberSaveable { mutableStateOf(false) }
     val scroll = rememberScrollState()
     val scope = rememberCoroutineScope()
-    var pickingTime by rememberSaveable { mutableStateOf(false) }
     var pickingGoal by rememberSaveable { mutableStateOf(false) }
     val request = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {}
     val context = LocalContext.current
@@ -197,12 +208,7 @@ fun ReminderFormScreen(vm: ReminderFormViewModel, onBack: () -> Unit) {
                 tr("Linked goal", "Powiązany cel"), supporting = goals?.firstOrNull { it.id == goalId }?.let { tr("${it.name}. Answering Done completes it.", "${it.name}. Odpowiedź Zrobione zalicza ten cel.") } ?: tr("None", "Brak"),
                 onClick = { pickingGoal = true },
             )
-            Segments(listOf(REMINDER_SCHEDULED, REMINDER_INTERVAL), type, { if (it == REMINDER_SCHEDULED) tr("At a set time", "O stałej porze") else tr("Repeating", "Cyklicznie") }, Modifier.padding(horizontal = GUTTER)) { type = it }
-            if (type == REMINDER_SCHEDULED) Entry(tr("Time", "Czas"), onClick = { pickingTime = true }, trailing = { Text(time, style = Numerals.medium) })
-            else {
-                Chips((INTERVALS + interval).distinct().sorted(), { it == interval }, { tr("Every ${intervalText(it)}", "Co ${intervalText(it)}") }, Modifier.padding(horizontal = GUTTER)) { interval = it }
-                Hint(tr("Repeats between 08:00 and 22:00.", "Powtarza się od 08:00 do 22:00."))
-            }
+            ReminderWhen(type, { type = it }, time, { time = it }, interval) { interval = it }
             Section(tr("Days", "Dni"))
             WeekdayPicker(days, Modifier.padding(horizontal = GUTTER)) { days = it }
             if (tried && days == 0) Text(tr("Pick at least one day", "Wybierz co najmniej jeden dzień"), Modifier.padding(horizontal = GUTTER), color = MaterialTheme.colorScheme.error)
@@ -210,7 +216,6 @@ fun ReminderFormScreen(vm: ReminderFormViewModel, onBack: () -> Unit) {
             IconPicker(icon) { icon = it }
         }
     }
-    if (pickingTime) TimeDialog(LocalTime.parse(time), { pickingTime = false }) { time = it.format(hourMinute) }
     if (pickingGoal) {
         Sheet(tr("Linked goal", "Powiązany cel"), { pickingGoal = false }) {
             (listOf(null) + goals.orEmpty()).forEach { goal ->

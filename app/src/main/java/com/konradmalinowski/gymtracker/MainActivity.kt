@@ -51,6 +51,7 @@ import com.konradmalinowski.gymtracker.ui.components.Empty
 import com.konradmalinowski.gymtracker.ui.onboarding.OnboardingScreen
 import com.konradmalinowski.gymtracker.ui.theme.GymTheme
 import com.konradmalinowski.gymtracker.ui.theme.isDark
+import com.konradmalinowski.gymtracker.update.Updater
 import com.konradmalinowski.gymtracker.widget.WidgetUpdater
 import dagger.hilt.android.AndroidEntryPoint
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -81,6 +82,7 @@ class MainViewModel @Inject constructor(
     private val autoBackup: AutoBackup,
     private val widget: WidgetUpdater,
     private val health: HealthSync,
+    private val updater: Updater,
 ) : ViewModel() {
     private val startup = MutableStateFlow(Startup.WORKING)
     /** Screen requested by a notification, consumed once navigation is ready. */
@@ -98,6 +100,8 @@ class MainViewModel @Inject constructor(
     fun startWorkout(planDayId: String?, open: (String) -> Unit) = messenger.run {
         open(if (planDayId == null) workouts.startEmpty() else workouts.startFromPlanDay(planDayId))
     }
+
+    fun checkForUpdate() = updater.checkDaily()
 
     fun syncHealth() {
         if (startup.value == Startup.READY) viewModelScope.launch { health.sync() }
@@ -177,6 +181,7 @@ class MainActivity : ComponentActivity() {
     override fun onStart() {
         super.onStart()
         vm.syncHealth()
+        vm.checkForUpdate()
     }
 
     override fun onNewIntent(intent: Intent) {

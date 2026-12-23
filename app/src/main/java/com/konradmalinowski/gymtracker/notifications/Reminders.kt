@@ -79,8 +79,9 @@ class ReminderScheduler @Inject constructor(
         val reminder = goals.reminder(reminderId) ?: return
         if (!reminder.isEnabled || reminder.deletedAt != null) return
         schedule(reminder)
-        if (!context.canNotify()) return
         val goal = reminder.goalId?.let { goals.goal(it) }
+        if (goal != null && (!goal.isEnabled || goals.isDoneOn(goal, LocalDate.now()))) return
+        if (!context.canNotify()) return
         NotificationManagerCompat.from(context).notify(
             reminderId, REMINDER_NOTIFICATION,
             NotificationCompat.Builder(context, Channels.GOALS)

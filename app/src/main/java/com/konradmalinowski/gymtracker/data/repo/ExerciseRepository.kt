@@ -45,12 +45,21 @@ fun filterExercises(rows: List<ExerciseRow>, filter: ExerciseFilter): List<Exerc
             (!filter.customOnly || row.source == "custom") &&
             (!filter.homeOnly || isHomeFriendly(row.equipment)) &&
             (words.isEmpty() || searchText(row).let { text -> words.all { it in text } })
-    }.sortedWith(
-        // Names starting with the query win, then exercises the person actually uses.
-        compareByDescending<ExerciseRow> { phrase.isNotEmpty() && it.name.fold().startsWith(phrase) }
-            .thenByDescending { it.isFavorite }
-            .thenByDescending { it.lastPerformedAt ?: 0L },
-    )
+    }.map { it to if (phrase.isEmpty()) 0 else matchRank(it, phrase) }.sortedWith(
+        // Names starting with the query win, then exercises the person actually uses, then the closest names.
+        compareByDescending<Pair<ExerciseRow, Int>> { it.second >= STARTS_WITH }
+            .thenByDescending { it.first.isFavorite }
+            .thenByDescending { it.first.lastPerformedAt ?: 0L }
+            .thenByDescending { it.second },
+    ).map { it.first }
+}
+
+private const val STARTS_WITH = 4
+
+/** How close a found exercise is: the name starts with the phrase, contains it, or neither. Pictures break the tie. */
+private fun matchRank(row: ExerciseRow, phrase: String): Int {
+    val name = row.name.fold()
+    return (if (name.startsWith(phrase)) STARTS_WITH else if (phrase in name) 2 else 0) + if (row.images == "[]") 0 else 1
 }
 
 private fun searchText(row: ExerciseRow) = "${row.nameSearch} ${row.name.fold()} ${row.equipment.orEmpty()} ${row.muscles.orEmpty()}"

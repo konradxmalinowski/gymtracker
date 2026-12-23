@@ -1,5 +1,8 @@
 package com.konradmalinowski.gymtracker.ui.goals
 
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -34,6 +37,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -44,6 +48,7 @@ import com.konradmalinowski.gymtracker.data.db.GoalEntity
 import com.konradmalinowski.gymtracker.data.repo.GOAL_BOOLEAN
 import com.konradmalinowski.gymtracker.data.repo.GOAL_COUNTER
 import com.konradmalinowski.gymtracker.data.repo.GOAL_NUMERIC
+import com.konradmalinowski.gymtracker.data.repo.ReminderPlan
 import com.konradmalinowski.gymtracker.data.repo.isDone
 import com.konradmalinowski.gymtracker.data.repo.isDueOn
 import com.konradmalinowski.gymtracker.domain.Noun
@@ -58,6 +63,8 @@ import com.konradmalinowski.gymtracker.domain.short
 import com.konradmalinowski.gymtracker.domain.tr
 import com.konradmalinowski.gymtracker.domain.trimNumber
 import com.konradmalinowski.gymtracker.domain.weekdaysLabel
+import com.konradmalinowski.gymtracker.notifications.REMINDER_SCHEDULED
+import com.konradmalinowski.gymtracker.notifications.canNotify
 import com.konradmalinowski.gymtracker.ui.components.BarChart
 import com.konradmalinowski.gymtracker.ui.components.ChartBar
 import com.konradmalinowski.gymtracker.ui.components.Confirm
@@ -77,6 +84,7 @@ import com.konradmalinowski.gymtracker.ui.components.Rule
 import com.konradmalinowski.gymtracker.ui.components.SaveAction
 import com.konradmalinowski.gymtracker.ui.components.Section
 import com.konradmalinowski.gymtracker.ui.components.Segments
+import com.konradmalinowski.gymtracker.ui.components.SwitchEntry
 import com.konradmalinowski.gymtracker.ui.components.WeekdayPicker
 import com.konradmalinowski.gymtracker.ui.components.decimalKeyboard
 import com.konradmalinowski.gymtracker.ui.components.plusBottom
@@ -183,7 +191,7 @@ fun GoalsScreen(vm: GoalsViewModel, openGoal: (String?) -> Unit, openReminders: 
     }
     if (picking) DateDialog(date, { picking = false }) { vm.date.value = it }
     if (reordering && ui != null) ReorderSheet(tr("Reorder goals", "Zmień kolejność celów"), ui.goals.map { it.id to it.name }, { reordering = false }) { vm.reorder(it) }
-    deleting?.let { goal -> Confirm(tr("Delete ${goal.name}?", "Usunąć ${goal.name}?"), tr("Its history goes with it. Reminders linked to it stay on.", "Razem z celem zniknie jego historia. Powiązane przypomnienia zostaną."), tr("Delete", "Usuń"), { deleting = null }) { vm.delete(goal) } }
+    deleting?.let { goal -> Confirm(tr("Delete ${goal.name}?", "Usunąć ${goal.name}?"), tr("Its history and reminders go with it.", "Razem z celem znikną jego historia i przypomnienia."), tr("Delete", "Usuń"), { deleting = null }) { vm.delete(goal) } }
 }
 
 @Composable
@@ -238,13 +246,19 @@ private fun WeekTable(ui: GoalsUi, monday: LocalDate, today: LocalDate, onDay: (
 @Composable
 fun GoalFormScreen(vm: GoalFormViewModel, onBack: () -> Unit) {
     val initial by vm.initial.collectAsStateWithLifecycle()
-    val goal = initial ?: return Page(tr("Goal", "Cel"), onBack) { Loading() }
+    val (goal, reminder) = initial ?: return Page(tr("Goal", "Cel"), onBack) { Loading() }
     var name by rememberSaveable { mutableStateOf(goal.name) }
     var type by rememberSaveable { mutableStateOf(goal.goalType) }
     var target by rememberSaveable { mutableStateOf(goal.targetValue?.let { trimNumber(it) }.orEmpty()) }
     var unit by rememberSaveable { mutableStateOf(goal.unit.orEmpty()) }
     var days by rememberSaveable { mutableStateOf(goal.activeWeekdays) }
     var icon by rememberSaveable { mutableStateOf(goal.icon ?: DEFAULT_GOAL_ICON) }
+    var remind by rememberSaveable { mutableStateOf(reminder?.isEnabled ?: vm.isNew) }
+    var remindType by rememberSaveable { mutableStateOf(reminder?.reminderType ?: REMINDER_SCHEDULED) }
+    var time by rememberSaveable { mutableStateOf(reminder?.timeOfDay ?: "18:00") }
+    var interval by rememberSaveable { mutableStateOf(reminder?.intervalMinutes ?: 60) }
+    val request = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {}
+    val context = LocalContext.current
     var tried by rememberSaveable { mutableStateOf(false) }
     val scroll = rememberScrollState()
     val scope = rememberCoroutineScope()
@@ -254,8 +268,12 @@ fun GoalFormScreen(vm: GoalFormViewModel, onBack: () -> Unit) {
     Page(if (vm.isNew) tr("New goal", "Nowy cel") else tr("Edit goal", "Edytuj cel"), onBack, actions = {
         SaveAction {
             tried = true
-            if (valid) vm.save(goal.copy(name = name.trim(), goalType = type, targetValue = if (type == GOAL_BOOLEAN) null else amount, unit = unit.trim().ifEmpty { null }.takeIf { type != GOAL_BOOLEAN }, activeWeekdays = days, icon = icon), onBack)
-            else scope.launch { scroll.animateScrollTo(0) }
+            if (valid) {
+                if (remind && Build.VERSION.SDK_INT >= 33 && !context.canNotify()) request.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+                val scheduled = remindType == REMINDER_SCHEDULED
+                val plan = ReminderPlan(remindType, time.takeIf { scheduled }, interval.takeIf { !scheduled }).takeIf { remind }
+                vm.save(goal.copy(name = name.trim(), goalType = type, targetValue = if (type == GOAL_BOOLEAN) null else amount, unit = unit.trim().ifEmpty { null }.takeIf { type != GOAL_BOOLEAN }, activeWeekdays = days, icon = icon), plan, onBack)
+            } else scope.launch { scroll.animateScrollTo(0) }
         }
     }) { padding ->
         Column(Modifier.verticalScroll(scroll).padding(padding.plusBottom()), Arrangement.spacedBy(12.dp)) {
@@ -278,6 +296,12 @@ fun GoalFormScreen(vm: GoalFormViewModel, onBack: () -> Unit) {
             Section(tr("Days", "Dni"))
             WeekdayPicker(days, Modifier.padding(horizontal = GUTTER)) { days = it }
             if (tried && days == 0) Text(tr("Pick at least one day", "Wybierz co najmniej jeden dzień"), Modifier.padding(horizontal = GUTTER), color = MaterialTheme.colorScheme.error)
+            Section(tr("Reminder", "Przypomnienie"))
+            SwitchEntry(tr("Remind me", "Przypominaj"), remind, tr("On the days above, until the goal is done that day.", "W wybrane wyżej dni, dopóki cel nie jest zrobiony."), onChange = { remind = it })
+            if (remind) {
+                NotificationNotice()
+                ReminderWhen(remindType, { remindType = it }, time, { time = it }, interval) { interval = it }
+            }
             Section(tr("Icon", "Ikona"))
             IconPicker(icon) { icon = it }
         }
