@@ -6,6 +6,13 @@ Offline workout log for Android. Plans, sets, rest timer, records, body measurem
 
 **[Download the latest APK](https://github.com/konradxmalinowski/gymtracker/releases/latest)** (Android 8.0 or newer)
 
+<p>
+  <img src="docs/screenshots/today.png" width="24%" alt="Today: the next day of the active plan, this week and recent workouts">
+  <img src="docs/screenshots/workout.png" width="24%" alt="Workout in progress: sets with last time's values and the rest timer">
+  <img src="docs/screenshots/progress.png" width="24%" alt="Progress: lifted volume over three months and sets per muscle">
+  <img src="docs/screenshots/exercises.png" width="24%" alt="Exercise library with search and filters">
+</p>
+
 ## What it does
 
 - Workouts from a plan or from scratch, with last time's values, a suggested next step, supersets, warm-up and drop sets, plate calculator, stopwatch and a rest timer that keeps running in the background
@@ -15,6 +22,8 @@ Offline workout log for Android. Plans, sets, rest timer, records, body measurem
 - Body weight, measurements and progress photos with side-by-side comparison
 - Daily goals and reminders you can answer from the notification
 - Weekly automatic backup, ZIP or JSON backup and import, CSV export
+- Import of workouts from Strong and Hevy
+- Optional lock with a fingerprint, face or the phone's screen lock
 - Home screen widget, optional Health Connect sync
 - Updates from inside the app, with a daily check you can switch off
 - English and Polish, light and dark theme, kilograms or pounds
@@ -32,9 +41,9 @@ Uninstalling deletes the old app's data, so check that the backup file is somewh
 You need JDK 17 or newer and the Android SDK (platform 37).
 
 ```bash
-./gradlew installDebug                 # build and install on a connected device
+./gradlew installDebug                 # build and install, next to an official release
 ./gradlew testDebugUnitTest            # unit tests
-./gradlew connectedDebugAndroidTest    # database and backup tests, needs a device
+./gradlew connectedDebugAndroidTest    # data and screen tests, needs a device
 ./gradlew lintDebug
 ./gradlew assembleRelease
 ```

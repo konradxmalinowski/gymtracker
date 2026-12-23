@@ -7,9 +7,10 @@ GymTracker: offline workout log, native Android (Kotlin, Compose, Material 3). O
 ## Commands
 
 ```bash
-./gradlew assembleDebug testDebugUnitTest lintDebug   # what CI runs
-./gradlew connectedDebugAndroidTest                   # DataTest, needs a device
+./gradlew assembleDebug testDebugUnitTest lintDebug   # CI job "Verify"
+./gradlew connectedDebugAndroidTest                   # CI job "Device tests"; needs a device, installs as a separate .debug app
 ./gradlew assembleRelease                             # minified; signed via keystore.properties
+tools/release.sh --dry-run                            # release from main; without the flag it publishes
 ```
 
 ## Layout (`app/src/main/java/com/konradmalinowski/gymtracker`)
@@ -20,10 +21,10 @@ GymTracker: offline workout log, native Android (Kotlin, Compose, Material 3). O
 | `data/db` | Room entities, DAOs, the `v_working_set` view, catalog seeding from `assets/exercises.catalog.json` (built by `tools/catalog/build.py`, never edited by hand) |
 | `data/repo` | Repositories, the only callers of DAOs besides transfer |
 | `data/settings` | Typed settings over DataStore |
-| `data/transfer` | JSON backup, CSV export, import, migration of the Expo database |
+| `data/transfer` | JSON backup, CSV export, import, migration of the Expo database. `OtherApps` reads Strong and Hevy files, `ExerciseMatcher` finds their exercises in the library |
 | `update` | Finds the latest GitHub release, downloads the APK and hands it to `PackageInstaller` |
 | `notifications` | Rest timer and reminders (AlarmManager, receivers) |
-| `ui` | One package per area; screen and ViewModel side by side. Shared pieces in `ui/components`, tokens in `ui/theme`. |
+| `ui` | One package per area; screen and ViewModel side by side. `ui/lock` covers the whole app when the lock is on. Shared pieces in `ui/components`, tokens in `ui/theme`. |
 
 Flow: DAO `Flow` -> repository -> ViewModel `StateFlow` -> composable. ViewModels never touch DAOs.
 

@@ -23,8 +23,8 @@ android {
         applicationId = "com.konradmalinowski.gymtracker"
         minSdk = 26
         targetSdk = 36
-        versionCode = 2200
-        versionName = "2.2.0"
+        versionCode = 2300
+        versionName = "2.3.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
@@ -40,6 +40,10 @@ android {
     }
 
     buildTypes {
+        debug {
+            // Development and tests get their own app, so they never touch the workouts of an installed release.
+            applicationIdSuffix = ".debug"
+        }
         release {
             isMinifyEnabled = true
             isShrinkResources = true
@@ -106,6 +110,8 @@ dependencies {
 
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)
+    androidTestImplementation(platform(libs.compose.bom))
+    androidTestImplementation(libs.compose.ui.test.junit4)
     androidTestImplementation(libs.androidx.test.junit)
     androidTestImplementation(libs.androidx.test.runner)
     androidTestImplementation(libs.kotlinx.coroutines.test)

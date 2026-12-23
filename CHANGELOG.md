@@ -5,6 +5,26 @@ All notable changes to this project are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.3.0] - 2026-12-23
+
+Installs over earlier 2.x versions and keeps all data.
+
+### Added
+
+- Import from Strong and Hevy: Settings > Backup and import reads the CSV file
+  either app exports. Exercises are matched with the library, and the ones it
+  does not have are created
+- When a Strong file does not say whether its weights are in kilograms or
+  pounds, the app asks
+- Settings > Lock the app: asks for a fingerprint, face or the phone's screen
+  lock on opening and after 5 minutes away, and hides the app's content in the
+  recent apps list
+
+### Changed
+
+- CSV files saved by a spreadsheet with semicolons and decimal commas can be
+  imported too
+
 ## [2.2.0] - 2026-12-23
 
 Installs over earlier 2.x versions and keeps all data.

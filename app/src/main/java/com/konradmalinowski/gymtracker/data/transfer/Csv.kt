@@ -1,4 +1,5 @@
 package com.konradmalinowski.gymtracker.data.transfer
+
 import com.konradmalinowski.gymtracker.domain.tr
 
 val CSV_HEADER = listOf(
@@ -19,6 +20,8 @@ private fun csvField(value: String): String {
 
 fun decodeCsv(text: String): List<List<String>> {
     val input = text.removePrefix(BOM)
+    // Spreadsheets save with a semicolon where the comma is the decimal separator.
+    val separator = input.lineSequence().firstOrNull().orEmpty().let { header -> listOf(',', ';', '\t').maxBy { mark -> header.count { it == mark } } }
     val rows = mutableListOf<List<String>>()
     var row = mutableListOf<String>()
     val field = StringBuilder()
@@ -39,7 +42,7 @@ fun decodeCsv(text: String): List<List<String>> {
             }
             c == '"' -> quoted = !quoted
             quoted -> field.append(c)
-            c == ',' -> {
+            c == separator -> {
                 row += field.toString()
                 field.clear()
             }
@@ -55,7 +58,10 @@ fun decodeCsv(text: String): List<List<String>> {
     return rows
 }
 
-data class CsvWorkout(val sessionId: String?, val rows: List<Map<String, String>>)
+/** Reads "82.5", "82,5" and "1,082.5". */
+internal fun csvNumber(text: String): Double? = (if ('.' in text) text.replace(",", "") else text.replace(',', '.')).toDoubleOrNull()?.takeIf { it.isFinite() }
+
+data class CsvWorkout(val sessionId: String?, val rows: List<Map<String, String>>, val durationSeconds: Int? = null)
 
 /** Rows of one workout share a session id; files edited by hand may only share date and title. */
 fun groupCsv(text: String): List<CsvWorkout> {
