@@ -29,8 +29,11 @@ import com.konradmalinowski.gymtracker.data.db.BodyMetricEntity
 import com.konradmalinowski.gymtracker.data.repo.BodyRepository
 import com.konradmalinowski.gymtracker.data.transfer.rows
 import com.konradmalinowski.gymtracker.domain.Metric
+import com.konradmalinowski.gymtracker.domain.Noun
+import com.konradmalinowski.gymtracker.domain.count
 import com.konradmalinowski.gymtracker.domain.parseDecimal
 import com.konradmalinowski.gymtracker.domain.relative
+import com.konradmalinowski.gymtracker.domain.tr
 import com.konradmalinowski.gymtracker.domain.trimNumber
 import com.konradmalinowski.gymtracker.ui.Messenger
 import com.konradmalinowski.gymtracker.ui.asState
@@ -48,7 +51,6 @@ import com.konradmalinowski.gymtracker.ui.components.Rule
 import com.konradmalinowski.gymtracker.ui.components.Section
 import com.konradmalinowski.gymtracker.ui.components.Sheet
 import com.konradmalinowski.gymtracker.ui.components.YearHeatmap
-import com.konradmalinowski.gymtracker.ui.components.count
 import com.konradmalinowski.gymtracker.ui.components.decimalKeyboard
 import com.konradmalinowski.gymtracker.ui.components.plusBottom
 import com.konradmalinowski.gymtracker.ui.theme.LocalSettings
@@ -67,7 +69,7 @@ class MetricViewModel @Inject constructor(handle: SavedStateHandle, private val 
     fun save(existing: BodyMetricEntity?, value: Double, date: LocalDate, note: String) = messenger.run { repo.saveMetric(existing, metric, value, date, note) }
     fun delete(id: String) = messenger.run {
         repo.setMetricDeleted(id, true)
-        messenger.undo("Entry deleted") { repo.setMetricDeleted(id, false) }
+        messenger.undo(tr("Entry deleted", "Wpis usunięty")) { repo.setMetricDeleted(id, false) }
     }
 }
 
@@ -79,13 +81,13 @@ fun MetricScreen(vm: MetricViewModel, onBack: () -> Unit) {
     fun show(value: Double) = metric.format(value, settings.weightUnit, settings.lengthUnit)
     // "new" adds an entry, any other value is the id being edited.
     var editing by rememberSaveable { mutableStateOf<String?>(null) }
-    Page(metric.label, onBack, actions = { IconButton({ editing = "new" }) { Icon(Icons.Outlined.Add, "Add entry") } }) { padding ->
+    Page(metric.label, onBack, actions = { IconButton({ editing = "new" }) { Icon(Icons.Outlined.Add, tr("Add entry", "Dodaj wpis")) } }) { padding ->
         val rows = state ?: return@Page Loading()
         LazyColumn(contentPadding = padding.plusBottom()) {
             if (rows.isEmpty()) {
                 item {
-                    Empty("Nothing logged yet", "Add the first entry. From the second one on you get a trend line.") {
-                        Button({ editing = "new" }, shape = MaterialTheme.shapes.small) { Text("Add entry") }
+                    Empty(tr("Nothing logged yet", "Nic jeszcze nie zapisano"), tr("Add the first entry. From the second one on you get a trend line.", "Dodaj pierwszy wpis. Od drugiego pojawi się wykres.")) {
+                        Button({ editing = "new" }, shape = MaterialTheme.shapes.small) { Text(tr("Add entry", "Dodaj wpis")) }
                     }
                 }
             } else {
@@ -94,14 +96,14 @@ fun MetricScreen(vm: MetricViewModel, onBack: () -> Unit) {
                     LineChart(points, ::show, metric.label, Modifier.padding(top = 8.dp))
                 }
                 if (metric == Metric.SLEEP) item(key = "sleep") { SleepYear(rows) }
-                item(key = "title") { Section("Entries") }
+                item(key = "title") { Section(tr("Entries", "Wpisy")) }
                 itemsIndexed(rows, key = { _, row -> row.id }) { i, row ->
                     Column(Modifier.animateItem()) {
                         val change = rows.getOrNull(i + 1)?.let { metric.change(row.value - it.value, settings.weightUnit, settings.lengthUnit) }
                         Entry(
                             show(row.value), supporting = listOfNotNull(listOfNotNull(LocalDate.parse(row.localDate).relative(), change).joinToString(", "), row.note).joinToString("\n"),
-                            onClick = { editing = row.id }, onClickLabel = "Edit entry",
-                            trailing = { IconButton({ vm.delete(row.id) }) { Icon(Icons.Outlined.Delete, "Delete ${show(row.value)}") } },
+                            onClick = { editing = row.id }, onClickLabel = tr("Edit entry", "Edytuj wpis"),
+                            trailing = { IconButton({ vm.delete(row.id) }) { Icon(Icons.Outlined.Delete, tr("Delete ${show(row.value)}", "Usuń ${show(row.value)}")) } },
                         )
                         Rule(GUTTER)
                     }
@@ -125,14 +127,14 @@ private fun EntrySheet(metric: Metric, row: BodyMetricEntity?, onDismiss: () -> 
     val stored = parseDecimal(text)?.let { metric.toStored(it, settings.weightUnit, settings.lengthUnit) }
     val valid = stored != null && stored > 0 && stored <= metric.max
     val unit = metric.unit(settings.weightUnit, settings.lengthUnit)
-    Sheet(if (row == null) "Add ${metric.label.lowercase()}" else "Edit entry", onDismiss) {
+    Sheet(if (row == null) tr("Add ${metric.label.lowercase()}", "Dodaj: ${metric.label.lowercase()}") else tr("Edit entry", "Edytuj wpis"), onDismiss) {
         val inset = Modifier.padding(horizontal = GUTTER, vertical = 4.dp)
         Field(
             text, { text = it }, metric.label, inset, suffix = unit, keyboard = decimalKeyboard,
-            error = "Enter a number up to ${metric.format(metric.max, settings.weightUnit, settings.lengthUnit)}".takeIf { text.isNotEmpty() && !valid },
+            error = tr("Enter a number up to ${metric.format(metric.max, settings.weightUnit, settings.lengthUnit)}", "Podaj liczbę do ${metric.format(metric.max, settings.weightUnit, settings.lengthUnit)}").takeIf { text.isNotEmpty() && !valid },
         )
-        Entry("Date", onClick = { picking = true }, trailing = { Text(date.relative(), style = MaterialTheme.typography.bodyLarge) })
-        Field(note, { note = it }, "Note (optional)", inset)
+        Entry(tr("Date", "Data"), onClick = { picking = true }, trailing = { Text(date.relative(), style = MaterialTheme.typography.bodyLarge) })
+        Field(note, { note = it }, tr("Note (optional)", "Notatka (opcjonalnie)"), inset)
         Button(
             {
                 // Untouched text must not overwrite the stored value with its rounded display.
@@ -141,7 +143,7 @@ private fun EntrySheet(metric: Metric, row: BodyMetricEntity?, onDismiss: () -> 
                 onDismiss()
             },
             Modifier.fillMaxWidth().padding(horizontal = GUTTER, vertical = 8.dp).heightIn(min = 48.dp), enabled = valid, shape = MaterialTheme.shapes.small,
-        ) { Text("Save") }
+        ) { Text(tr("Save", "Zapisz")) }
     }
     if (picking) DateDialog(date, { picking = false }) { date = it }
 }
@@ -150,9 +152,9 @@ private fun EntrySheet(metric: Metric, row: BodyMetricEntity?, onDismiss: () -> 
 private fun SleepYear(rows: List<BodyMetricEntity>) {
     val hours = remember(rows) { rows.groupBy { LocalDate.parse(it.localDate) }.mapValues { (_, list) -> list.first().value } }
     val series = MaterialTheme.gym.series
-    Section("Sleep over the year")
-    YearHeatmap(LocalDate.now(), "${count(hours.size, "night")} logged in the past year") { day ->
+    Section(tr("Sleep over the year", "Sen w ciągu roku"))
+    YearHeatmap(LocalDate.now(), tr("${count(hours.size, Noun.NIGHT)} logged in the past year", "Ostatni rok, zapisane: ${count(hours.size, Noun.NIGHT)}")) { day ->
         hours[day]?.let { if (it < 6) series[0] else if (it < 8) series[1] else series[3] }
     }
-    Legend(listOf(series[0] to "Under 6 h", series[1] to "6-8 h", series[3] to "8 h or more"))
+    Legend(listOf(series[0] to tr("Under 6 h", "Poniżej 6 h"), series[1] to "6-8 h", series[3] to tr("8 h or more", "8 h lub więcej")))
 }

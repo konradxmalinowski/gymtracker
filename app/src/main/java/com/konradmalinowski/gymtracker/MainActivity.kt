@@ -1,15 +1,10 @@
 package com.konradmalinowski.gymtracker
 
-import androidx.activity.ComponentActivity
-
-import dagger.hilt.android.AndroidEntryPoint
-
-import androidx.lifecycle.viewModelScope
-
 import android.content.Intent
 import android.graphics.Color
 import android.os.Bundle
 import android.util.Log
+import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -30,6 +25,7 @@ import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewModelScope
 import com.konradmalinowski.gymtracker.data.db.CatalogSeeder
 import com.konradmalinowski.gymtracker.data.db.SessionEntity
 import com.konradmalinowski.gymtracker.data.repo.BodyRepository
@@ -38,6 +34,7 @@ import com.konradmalinowski.gymtracker.data.repo.WorkoutRepository
 import com.konradmalinowski.gymtracker.data.settings.Settings
 import com.konradmalinowski.gymtracker.data.settings.SettingsRepository
 import com.konradmalinowski.gymtracker.data.transfer.TransferRepository
+import com.konradmalinowski.gymtracker.domain.tr
 import com.konradmalinowski.gymtracker.notifications.EXTRA_DESTINATION
 import com.konradmalinowski.gymtracker.notifications.ReminderScheduler
 import com.konradmalinowski.gymtracker.ui.GymApp
@@ -47,6 +44,7 @@ import com.konradmalinowski.gymtracker.ui.components.Empty
 import com.konradmalinowski.gymtracker.ui.onboarding.OnboardingScreen
 import com.konradmalinowski.gymtracker.ui.theme.GymTheme
 import com.konradmalinowski.gymtracker.ui.theme.isDark
+import dagger.hilt.android.AndroidEntryPoint
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.CancellationException
@@ -138,8 +136,8 @@ class MainActivity : ComponentActivity() {
 @Composable
 private fun StartupFailed(onRetry: () -> Unit) = Surface(Modifier.fillMaxSize()) {
     Box(Modifier.safeDrawingPadding(), Alignment.CenterStart) {
-        Empty("GymTracker could not open its data", "Your workouts have not been changed. Check that the phone has free storage, then try again.") {
-            Button(onRetry, shape = MaterialTheme.shapes.small) { Text("Try again") }
+        Empty(tr("GymTracker could not open its data", "GymTracker nie mógł otworzyć swoich danych"), tr("Your workouts have not been changed. Check that the phone has free storage, then try again.", "Twoje treningi nie zostały zmienione. Sprawdź, czy telefon ma wolne miejsce, i spróbuj ponownie.")) {
+            Button(onRetry, shape = MaterialTheme.shapes.small) { Text(tr("Try again", "Spróbuj ponownie")) }
         }
     }
 }

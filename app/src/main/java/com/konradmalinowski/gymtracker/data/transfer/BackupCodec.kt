@@ -1,5 +1,6 @@
 package com.konradmalinowski.gymtracker.data.transfer
 
+import com.konradmalinowski.gymtracker.domain.tr
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -27,17 +28,17 @@ data class Bundle(
 
 fun decodeBackup(text: String): Bundle {
     val root = runCatching { Json.parseToJsonElement(text.removePrefix("\uFEFF")) as JsonObject }
-        .getOrElse { throw InvalidBackupException("This file is not a GymTracker backup.") }
+        .getOrElse { throw InvalidBackupException(tr("This file is not a GymTracker backup.", "To nie jest kopia zapasowa GymTrackera.")) }
     if ((root["format"] as? JsonPrimitive)?.contentOrNull != BACKUP_FORMAT) {
-        throw InvalidBackupException("This file is not a GymTracker backup.")
+        throw InvalidBackupException(tr("This file is not a GymTracker backup.", "To nie jest kopia zapasowa GymTrackera."))
     }
-    val version = (root["version"] as? JsonPrimitive)?.intOrNull ?: throw InvalidBackupException("The backup has no version number.")
-    if (version > BACKUP_VERSION) throw InvalidBackupException("This backup was made by a newer version of GymTracker. Update the app first.")
-    val data = root["data"] as? JsonObject ?: throw InvalidBackupException("The backup has no data section.")
+    val version = (root["version"] as? JsonPrimitive)?.intOrNull ?: throw InvalidBackupException(tr("The backup has no version number.", "Kopia nie ma numeru wersji."))
+    if (version > BACKUP_VERSION) throw InvalidBackupException(tr("This backup was made by a newer version of GymTracker. Update the app first.", "Ta kopia pochodzi z nowszej wersji GymTrackera. Najpierw zaktualizuj aplikację."))
+    val data = root["data"] as? JsonObject ?: throw InvalidBackupException(tr("The backup has no data section.", "W kopii brakuje danych."))
 
     fun list(source: JsonObject, key: String) = (source[key] as? JsonArray).orEmpty().filterIsInstance<JsonObject>()
     fun JsonObject.text(key: String) = (this[key] as? JsonPrimitive)?.contentOrNull
-    fun JsonObject.id() = text("id") ?: throw InvalidBackupException("A record in the backup has no id.")
+    fun JsonObject.id() = text("id") ?: throw InvalidBackupException(tr("A record in the backup has no id.", "Jeden z wpisów w kopii nie ma identyfikatora."))
 
     val plans = list(data, "plans")
     val days = plans.flatMap { plan -> list(plan, "days").map { it to plan.id() } }

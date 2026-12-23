@@ -50,12 +50,13 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import com.konradmalinowski.gymtracker.domain.APP_LOCALE
 import com.konradmalinowski.gymtracker.data.settings.REST_RANGE
+import com.konradmalinowski.gymtracker.domain.APP_LOCALE
 import com.konradmalinowski.gymtracker.domain.formatClock
 import com.konradmalinowski.gymtracker.domain.hasDay
 import com.konradmalinowski.gymtracker.domain.parseClock
 import com.konradmalinowski.gymtracker.domain.toggleDay
+import com.konradmalinowski.gymtracker.domain.tr
 import com.konradmalinowski.gymtracker.ui.theme.Numerals
 import java.time.DayOfWeek
 import java.time.Instant
@@ -101,7 +102,7 @@ fun TextDialog(
     label: String,
     initial: String,
     onDismiss: () -> Unit,
-    confirm: String = "Save",
+    confirm: String = tr("Save", "Zapisz"),
     optional: Boolean = false,
     lines: Int = 1,
     keyboard: KeyboardOptions = sentenceKeyboard,
@@ -112,7 +113,7 @@ fun TextDialog(
     var text by rememberSaveable { mutableStateOf(initial) }
     var tried by rememberSaveable { mutableStateOf(false) }
     val focus = remember { FocusRequester() }
-    val problem = if (!optional && text.isBlank()) "Enter a value" else validate(text)
+    val problem = if (!optional && text.isBlank()) tr("Enter a value", "Podaj wartość") else validate(text)
     LaunchedEffect(Unit) { focus.requestFocus() }
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -129,7 +130,7 @@ fun TextDialog(
                 }
             }) { Text(confirm) }
         },
-        dismissButton = { TextButton(onDismiss) { Text("Cancel") } },
+        dismissButton = { TextButton(onDismiss) { Text(tr("Cancel", "Anuluj")) } },
     )
 }
 
@@ -158,9 +159,9 @@ fun WeekdayPicker(mask: Int, modifier: Modifier = Modifier, onChange: (Int) -> U
 @Composable
 fun Stepper(value: String, label: String, onStep: (Int) -> Unit, modifier: Modifier = Modifier) =
     Row(modifier, verticalAlignment = Alignment.CenterVertically) {
-        IconButton({ onStep(-1) }) { Icon(Icons.Outlined.Remove, "Decrease $label") }
+        IconButton({ onStep(-1) }) { Icon(Icons.Outlined.Remove, tr("Decrease $label", "Zmniejsz: $label")) }
         Text(value, Modifier.widthIn(min = 56.dp), style = Numerals.body, textAlign = TextAlign.Center)
-        IconButton({ onStep(1) }) { Icon(Icons.Outlined.Add, "Increase $label") }
+        IconButton({ onStep(1) }) { Icon(Icons.Outlined.Add, tr("Increase $label", "Zwiększ: $label")) }
     }
 
 @Composable
@@ -185,7 +186,7 @@ fun DateDialog(initial: LocalDate, onDismiss: () -> Unit, max: LocalDate? = Loca
                 onDismiss()
             }) { Text("OK") }
         },
-        dismissButton = { TextButton(onDismiss) { Text("Cancel") } },
+        dismissButton = { TextButton(onDismiss) { Text(tr("Cancel", "Anuluj")) } },
     ) { DatePicker(state) }
 }
 
@@ -202,7 +203,7 @@ fun TimeDialog(initial: LocalTime, onDismiss: () -> Unit, onPick: (LocalTime) ->
                 onDismiss()
             }) { Text("OK") }
         },
-        dismissButton = { TextButton(onDismiss) { Text("Cancel") } },
+        dismissButton = { TextButton(onDismiss) { Text(tr("Cancel", "Anuluj")) } },
     )
 }
 
@@ -211,19 +212,19 @@ private val REST_PRESETS = listOf(30, 60, 90, 120, 180, 240, 300)
 /** Null means "use the default". Leave [clearLabel] null where a value is required. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun RestDialog(initial: Int?, onDismiss: () -> Unit, clearLabel: String? = "Use default", onSave: (Int?) -> Unit) {
+fun RestDialog(initial: Int?, onDismiss: () -> Unit, clearLabel: String? = tr("Use default", "Użyj domyślnego"), onSave: (Int?) -> Unit) {
     var text by rememberSaveable { mutableStateOf(initial?.let(::formatClock).orEmpty()) }
     val seconds = parseClock(text)
     val valid = seconds != null && seconds in REST_RANGE
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Rest time") },
+        title = { Text(tr("Rest time", "Czas przerwy")) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Chips(REST_PRESETS, { it == seconds }, ::formatClock) { text = formatClock(it) }
                 Field(
-                    text, { text = it }, "Minutes and seconds", placeholder = "1:30",
-                    error = "Between 0:05 and 30:00".takeIf { text.isNotEmpty() && !valid },
+                    text, { text = it }, tr("Minutes and seconds", "Minuty i sekundy"), placeholder = "1:30",
+                    error = tr("Between 0:05 and 30:00", "Od 0:05 do 30:00").takeIf { text.isNotEmpty() && !valid },
                 )
             }
         },
@@ -231,7 +232,7 @@ fun RestDialog(initial: Int?, onDismiss: () -> Unit, clearLabel: String? = "Use 
             TextButton({
                 onSave(seconds)
                 onDismiss()
-            }, enabled = valid) { Text("Save") }
+            }, enabled = valid) { Text(tr("Save", "Zapisz")) }
         },
         dismissButton = {
             Row {
@@ -239,7 +240,7 @@ fun RestDialog(initial: Int?, onDismiss: () -> Unit, clearLabel: String? = "Use 
                     onSave(null)
                     onDismiss()
                 }) { Text(clearLabel) }
-                TextButton(onDismiss) { Text("Cancel") }
+                TextButton(onDismiss) { Text(tr("Cancel", "Anuluj")) }
             }
         },
     )

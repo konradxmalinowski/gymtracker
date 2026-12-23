@@ -35,8 +35,11 @@ import com.konradmalinowski.gymtracker.data.transfer.ImportPreview
 import com.konradmalinowski.gymtracker.data.transfer.InvalidBackupException
 import com.konradmalinowski.gymtracker.data.transfer.TransferRepository
 import com.konradmalinowski.gymtracker.data.transfer.decodeBackup
+import com.konradmalinowski.gymtracker.domain.Noun
+import com.konradmalinowski.gymtracker.domain.count
 import com.konradmalinowski.gymtracker.domain.short
 import com.konradmalinowski.gymtracker.domain.toLocalDate
+import com.konradmalinowski.gymtracker.domain.tr
 import com.konradmalinowski.gymtracker.notifications.ReminderScheduler
 import com.konradmalinowski.gymtracker.ui.Messenger
 import com.konradmalinowski.gymtracker.ui.components.Confirm
@@ -48,7 +51,6 @@ import com.konradmalinowski.gymtracker.ui.components.Page
 import com.konradmalinowski.gymtracker.ui.components.Rule
 import com.konradmalinowski.gymtracker.ui.components.Section
 import com.konradmalinowski.gymtracker.ui.components.Segments
-import com.konradmalinowski.gymtracker.ui.components.count
 import com.konradmalinowski.gymtracker.ui.components.plusBottom
 import dagger.hilt.android.lifecycle.HiltViewModel
 import java.time.LocalDate
@@ -73,7 +75,7 @@ class BackupViewModel @Inject constructor(private val transfer: TransferReposito
             } catch (e: InvalidBackupException) {
                 ImportUi(error = e.message)
             } catch (e: Exception) {
-                state.value = ImportUi(error = "That did not work. Nothing was changed.")
+                state.value = ImportUi(error = tr("That did not work. Nothing was changed.", "Nie udało się. Nic nie zostało zmienione."))
                 throw e
             }
         }
@@ -81,7 +83,7 @@ class BackupViewModel @Inject constructor(private val transfer: TransferReposito
 
     fun export(uri: Uri, csv: Boolean) = work {
         transfer.write(uri, if (csv) transfer.exportCsv() else transfer.exportJson())
-        messenger.show("Export saved")
+        messenger.show(tr("Export saved", "Eksport zapisany"))
         ImportUi()
     }
 
@@ -102,10 +104,10 @@ class BackupViewModel @Inject constructor(private val transfer: TransferReposito
         val current = state.value
         work {
             val warnings = when {
-                current.bundle != null -> transfer.import(current.bundle, current.replace).also { messenger.show("Import finished") }
+                current.bundle != null -> transfer.import(current.bundle, current.replace).also { messenger.show(tr("Import finished", "Import zakończony")) }
                 current.csv != null -> {
                     val added = transfer.importCsv(current.csv)
-                    messenger.show(if (added == 0) "Nothing new, these workouts are already here" else "${count(added, "workout")} imported")
+                    messenger.show(if (added == 0) tr("Nothing new, these workouts are already here", "Nic nowego, te treningi już tu są") else tr("${count(added, Noun.WORKOUT)} imported", "Zaimportowano: ${count(added, Noun.WORKOUT)}"))
                     emptyList()
                 }
                 else -> emptyList()
@@ -127,22 +129,22 @@ fun BackupScreen(vm: BackupViewModel, onBack: () -> Unit) {
     val json = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { it?.let { uri -> vm.export(uri, false) } }
     val csv = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/csv")) { it?.let { uri -> vm.export(uri, true) } }
     val open = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { it?.let(vm::open) }
-    Page("Backup and import", onBack) { padding ->
+    Page(tr("Backup and import", "Kopia i import"), onBack) { padding ->
         Column(Modifier.verticalScroll(rememberScrollState()).padding(padding.plusBottom())) {
-            if (ui.busy) LinearProgressIndicator(Modifier.fillMaxWidth().semantics { contentDescription = "Working" })
-            Section("Export")
-            Entry("Full backup (JSON)", supporting = "Everything except photos. Use it to move to another phone.", onClick = { if (!ui.busy) json.launch("gymtracker-$today.json") })
+            if (ui.busy) LinearProgressIndicator(Modifier.fillMaxWidth().semantics { contentDescription = tr("Working", "Trwa przetwarzanie") })
+            Section(tr("Export", "Eksport"))
+            Entry(tr("Full backup (JSON)", "Pełna kopia (JSON)"), supporting = tr("Everything except photos. Use it to move to another phone.", "Wszystko oprócz zdjęć. Użyj jej, aby przenieść się na inny telefon."), onClick = { if (!ui.busy) json.launch("gymtracker-$today.json") })
             Rule(GUTTER)
-            Entry("Workouts (CSV)", supporting = "One row per set, for a spreadsheet.", onClick = { if (!ui.busy) csv.launch("gymtracker-workouts-$today.csv") })
+            Entry(tr("Workouts (CSV)", "Treningi (CSV)"), supporting = tr("One row per set, for a spreadsheet.", "Jeden wiersz na serię, do arkusza kalkulacyjnego."), onClick = { if (!ui.busy) csv.launch("gymtracker-workouts-$today.csv") })
             Hint("Progress photos are not part of the export. Before you change phones, open Progress photos and choose Share all photos.")
-            Section("Import")
-            Entry("Choose a file", supporting = "A GymTracker JSON backup or a CSV of workouts. You see what changes before anything is saved.", onClick = { if (!ui.busy) open.launch(arrayOf("application/json", "text/*", "application/octet-stream", "application/vnd.ms-excel")) })
+            Section(tr("Import", "Import"))
+            Entry(tr("Choose a file", "Wybierz plik"), supporting = tr("A GymTracker JSON backup or a CSV of workouts. You see what changes before anything is saved.", "Kopia GymTrackera albo plik CSV z treningami. Przed zapisem zobaczysz, co się zmieni."), onClick = { if (!ui.busy) open.launch(arrayOf("application/json", "text/*", "application/octet-stream", "application/vnd.ms-excel")) })
             ui.error?.let { Text(it, Modifier.padding(horizontal = GUTTER, vertical = 8.dp).semantics { liveRegion = LiveRegionMode.Polite }, color = MaterialTheme.colorScheme.error) }
             Warnings(ui.warnings)
             if (ui.preview != null) Preview(ui, vm)
         }
     }
-    if (ui.csv != null) Confirm("Import these workouts?", "Workouts that are already here are skipped. Exercises the library does not have are created.", "Import", { if (!ui.busy) vm.cancel() }, destructive = false) { vm.import() }
+    if (ui.csv != null) Confirm(tr("Import these workouts?", "Zaimportować te treningi?"), tr("Workouts that are already here are skipped. Exercises the library does not have are created.", "Treningi, które już tu są, zostaną pominięte. Brakujące ćwiczenia zostaną utworzone."), tr("Import", "Import"), { if (!ui.busy) vm.cancel() }, destructive = false) { vm.import() }
 }
 
 @Composable
@@ -152,23 +154,23 @@ private fun Warnings(warnings: List<String>) = warnings.forEach { Hint(it) }
 private fun Preview(ui: ImportUi, vm: BackupViewModel) {
     val preview = ui.preview ?: return
     var typed by rememberSaveable { mutableStateOf("") }
-    Section(preview.exportedAt?.let { "Backup from ${it.toLocalDate().short()}" } ?: "In this backup")
-    Segments(listOf(false, true), ui.replace, { if (it) "Replace everything" else "Merge" }, Modifier.padding(horizontal = GUTTER)) { if (!ui.busy) vm.setReplace(it) }
+    Section(preview.exportedAt?.let { tr("Backup from ${it.toLocalDate().short()}", "Kopia z ${it.toLocalDate().short()}") } ?: tr("In this backup", "W tej kopii"))
+    Segments(listOf(false, true), ui.replace, { if (it) tr("Replace everything", "Zastąp wszystko") else tr("Merge", "Połącz") }, Modifier.padding(horizontal = GUTTER)) { if (!ui.busy) vm.setReplace(it) }
     Hint(
-        if (ui.replace) "Deletes what is on this phone and puts the backup in its place. A safety copy is saved inside the app first."
-        else "Adds what is missing. Where both have the same entry, the newer one wins.",
+        if (ui.replace) tr("Deletes what is on this phone and puts the backup in its place. A safety copy is saved inside the app first.", "Usuwa dane z tego telefonu i wstawia te z kopii. Najpierw w aplikacji zapisze się kopia bezpieczeństwa.")
+        else tr("Adds what is missing. Where both have the same entry, the newer one wins.", "Dodaje to, czego brakuje. Gdy wpis jest w obu miejscach, wygrywa nowszy."),
     )
     preview.counts.forEach { row ->
         val parts = listOfNotNull(
-            row.create.takeIf { it > 0 }?.let { if (ui.replace) "$it" else "$it new" }, row.update.takeIf { it > 0 }?.let { "$it updated" }, row.unchanged.takeIf { it > 0 }?.let { "$it unchanged" },
+            row.create.takeIf { it > 0 }?.let { if (ui.replace) "$it" else tr("$it new", "nowe: $it") }, row.update.takeIf { it > 0 }?.let { tr("$it updated", "zaktualizowane: $it") }, row.unchanged.takeIf { it > 0 }?.let { tr("$it unchanged", "bez zmian: $it") },
         )
-        Entry(row.label, trailing = { Text(parts.joinToString(", ").ifEmpty { "None" }, style = MaterialTheme.typography.bodyMedium) })
+        Entry(row.label, trailing = { Text(parts.joinToString(", ").ifEmpty { tr("None", "Brak") }, style = MaterialTheme.typography.bodyMedium) })
         Rule(GUTTER)
     }
     Warnings(preview.warnings)
-    if (ui.replace) Field(typed, { typed = it }, "Type REPLACE to confirm", Modifier.padding(horizontal = GUTTER, vertical = 8.dp), keyboard = KeyboardOptions(capitalization = KeyboardCapitalization.Characters))
+    if (ui.replace) Field(typed, { typed = it }, tr("Type REPLACE to confirm", "Wpisz REPLACE, aby potwierdzić"), Modifier.padding(horizontal = GUTTER, vertical = 8.dp), keyboard = KeyboardOptions(capitalization = KeyboardCapitalization.Characters))
     Row(Modifier.padding(horizontal = GUTTER, vertical = 12.dp), Arrangement.spacedBy(8.dp)) {
-        OutlinedButton(vm::cancel, enabled = !ui.busy, shape = MaterialTheme.shapes.small) { Text("Cancel") }
-        Button({ vm.import() }, Modifier.weight(1f), enabled = !ui.busy && (!ui.replace || typed.trim() == "REPLACE"), shape = MaterialTheme.shapes.small) { Text(if (ui.replace) "Replace my data" else "Merge") }
+        OutlinedButton(vm::cancel, enabled = !ui.busy, shape = MaterialTheme.shapes.small) { Text(tr("Cancel", "Anuluj")) }
+        Button({ vm.import() }, Modifier.weight(1f), enabled = !ui.busy && (!ui.replace || typed.trim() == "REPLACE"), shape = MaterialTheme.shapes.small) { Text(if (ui.replace) tr("Replace my data", "Zastąp moje dane") else tr("Merge", "Połącz")) }
     }
 }

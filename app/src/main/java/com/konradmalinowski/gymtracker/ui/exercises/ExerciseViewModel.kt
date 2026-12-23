@@ -14,6 +14,7 @@ import com.konradmalinowski.gymtracker.data.repo.RecordRepository
 import com.konradmalinowski.gymtracker.data.repo.decodeList
 import com.konradmalinowski.gymtracker.data.repo.values
 import com.konradmalinowski.gymtracker.domain.TrackingType
+import com.konradmalinowski.gymtracker.domain.tr
 import com.konradmalinowski.gymtracker.ui.Messenger
 import com.konradmalinowski.gymtracker.ui.asState
 import com.konradmalinowski.gymtracker.ui.workout.values
@@ -65,8 +66,8 @@ class ExerciseViewModel @Inject constructor(
     fun delete(onDone: () -> Unit) = messenger.run {
         if (repo.deleteCustom(id)) {
             onDone()
-            messenger.show("Exercise deleted")
-        } else messenger.show("A plan still uses this exercise. Remove it from the plan first.")
+            messenger.show(tr("Exercise deleted", "Ćwiczenie usunięte"))
+        } else messenger.show(tr("A plan still uses this exercise. Remove it from the plan first.", "To ćwiczenie jest jeszcze w planie. Najpierw usuń je z planu."))
     }
 }
 

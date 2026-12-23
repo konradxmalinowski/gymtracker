@@ -6,6 +6,7 @@ import com.konradmalinowski.gymtracker.data.db.PhotoEntity
 import com.konradmalinowski.gymtracker.data.repo.BodyRepository
 import com.konradmalinowski.gymtracker.data.repo.PhotoStore
 import com.konradmalinowski.gymtracker.domain.Metric
+import com.konradmalinowski.gymtracker.domain.tr
 import com.konradmalinowski.gymtracker.ui.Messenger
 import com.konradmalinowski.gymtracker.ui.asState
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -31,11 +32,11 @@ class PhotosViewModel @Inject constructor(private val repo: BodyRepository, priv
     fun file(name: String): File = store.photo(name)
     fun shareable(name: String): Uri = store.shareablePhoto(name)
     fun cameraTarget(): Uri = store.cameraTarget()
-    fun add(uri: Uri, pose: String, date: LocalDate) = messenger.run("That picture could not be read. Try a different one.") { repo.addPhoto(uri, pose, date) }
+    fun add(uri: Uri, pose: String, date: LocalDate) = messenger.run(tr("That picture could not be read. Try a different one.", "Nie udało się odczytać tego zdjęcia. Wybierz inne.")) { repo.addPhoto(uri, pose, date) }
     fun edit(id: String, pose: String, date: LocalDate, note: String) = messenger.run { repo.editPhoto(id, pose, date, note) }
     fun delete(id: String, onDone: () -> Unit) = messenger.run {
         onDone()
         repo.setPhotoDeleted(id, true)
-        messenger.undo("Photo deleted") { repo.setPhotoDeleted(id, false) }
+        messenger.undo(tr("Photo deleted", "Zdjęcie usunięte")) { repo.setPhotoDeleted(id, false) }
     }
 }

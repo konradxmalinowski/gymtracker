@@ -25,17 +25,18 @@ import com.konradmalinowski.gymtracker.domain.clockTime
 import com.konradmalinowski.gymtracker.domain.estimateOneRm
 import com.konradmalinowski.gymtracker.domain.fold
 import com.konradmalinowski.gymtracker.domain.newId
+import com.konradmalinowski.gymtracker.domain.tr
 import com.konradmalinowski.gymtracker.domain.trimNumber
 import com.konradmalinowski.gymtracker.domain.volumeOf
 import dagger.hilt.android.qualifiers.ApplicationContext
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 import java.io.File
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.ZoneId
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 data class ImportCount(val label: String, val create: Int, val update: Int, val unchanged: Int)
 data class ImportPreview(val counts: List<ImportCount>, val warnings: List<String>, val exportedAt: Long?)
@@ -95,16 +96,16 @@ class TransferRepository @Inject constructor(
         encodeCsv(listOf(CSV_HEADER) + lines)
     }
 
-    private fun Double?.plain() = this?.let { trimNumber(it, 3) }.orEmpty()
+    private fun Double?.plain() = this?.let { trimNumber(it, 3).replace(',', '.') }.orEmpty()
 
     suspend fun read(uri: Uri): String = withContext(Dispatchers.IO) {
         context.contentResolver.openInputStream(uri)?.use { it.readBytes().decodeToString() }
-            ?: throw InvalidBackupException("The file could not be opened.")
+            ?: throw InvalidBackupException(tr("The file could not be opened.", "Nie udało się otworzyć pliku."))
     }
 
     suspend fun write(uri: Uri, text: String) = withContext(Dispatchers.IO) {
         context.contentResolver.openOutputStream(uri, "wt")?.use { it.write(text.encodeToByteArray()) }
-            ?: throw InvalidBackupException("The file could not be written.")
+            ?: throw InvalidBackupException(tr("The file could not be written.", "Nie udało się zapisać pliku."))
     }
 
     // endregion
@@ -226,7 +227,7 @@ class TransferRepository @Inject constructor(
                     val id = row["exercise_id"] as? String
                     val found = target(id) ?: id?.takeIf { table == "session_exercise" || table == "workout_set" }?.also {
                         // Training history is never dropped: an unknown exercise comes back as a custom one.
-                        val name = bundle.exerciseRefs[it]?.name ?: "Imported exercise"
+                        val name = bundle.exerciseRefs[it]?.name ?: tr("Imported exercise", "Zaimportowane ćwiczenie")
                         recreated[it] = mapOf(
                             "id" to it, "source" to "custom", "name_en" to name, "name_search" to name.fold(), "aliases" to "[]",
                             "tracking_type" to "weight_reps", "instructions" to "[]", "images" to "[]", "created_at" to now, "updated_at" to now,
@@ -246,9 +247,9 @@ class TransferRepository @Inject constructor(
         tables["exercise"] = tables["exercise"].orEmpty() + recreated.values
 
         val warnings = buildList {
-            if (recreated.isNotEmpty()) add(if (recreated.size == 1) "1 exercise is not in the library and will be added as a custom exercise." else "${recreated.size} exercises are not in the library and will be added as custom exercises.")
-            if (dropped > 0) add("$dropped plan or note entries point to exercises that no longer exist and will be skipped.")
-            if (missingPhotos > 0) add("$missingPhotos progress photos are listed but the image files are not part of a backup file.")
+            if (recreated.isNotEmpty()) add(if (recreated.size == 1) tr("1 exercise is not in the library and will be added as a custom exercise.", "1 ćwiczenia nie ma w bibliotece, zostanie dodane jako własne.") else tr("${recreated.size} exercises are not in the library and will be added as custom exercises.", "Ćwiczenia spoza biblioteki, które zostaną dodane jako własne: ${recreated.size}."))
+            if (dropped > 0) add(tr("$dropped plan or note entries point to exercises that no longer exist and will be skipped.", "Wpisy planów lub notatek do ćwiczeń, które już nie istnieją, zostaną pominięte: $dropped."))
+            if (missingPhotos > 0) add(tr("$missingPhotos progress photos are listed but the image files are not part of a backup file.", "Zdjęcia postępów bez plików w tej kopii: $missingPhotos."))
         }
         return tables to warnings
     }
@@ -296,7 +297,7 @@ class TransferRepository @Inject constructor(
         val dao = db.workouts()
         if (group.sessionId != null && dao.session(group.sessionId) != null) return false
         val first = group.rows.first()
-        val date = runCatching { LocalDate.parse(first.getValue("date")) }.getOrElse { throw InvalidBackupException("\"${first["date"]}\" is not a date like 2026-01-31.") }
+        val date = runCatching { LocalDate.parse(first.getValue("date")) }.getOrElse { throw InvalidBackupException(tr("\"${first["date"]}\" is not a date like 2026-01-31.", "\"${first["date"]}\" to nie jest data w formacie 2026-01-31.")) }
         val zone = ZoneId.systemDefault()
         fun timeOf(row: Map<String, String>) = date.atTime(runCatching { LocalTime.parse(row["time"].orEmpty()) }.getOrDefault(LocalTime.NOON)).atZone(zone).toInstant().toEpochMilli()
         val times = group.rows.map(::timeOf)
@@ -304,7 +305,7 @@ class TransferRepository @Inject constructor(
         val end = times.max()
         val session = SessionEntity(
             id = group.sessionId ?: newId(),
-            title = first["session_title"]?.ifEmpty { null } ?: "Imported workout",
+            title = first["session_title"]?.ifEmpty { null } ?: tr("Imported workout", "Zaimportowany trening"),
             planNameSnapshot = first["plan"]?.ifEmpty { null },
             planDayNameSnapshot = first["day"]?.ifEmpty { null },
             status = "completed", startedAt = start, finishedAt = end, localDate = date.toString(),

@@ -66,6 +66,7 @@ import androidx.navigation.toRoute
 import com.konradmalinowski.gymtracker.MainViewModel
 import com.konradmalinowski.gymtracker.data.db.SessionEntity
 import com.konradmalinowski.gymtracker.domain.formatClock
+import com.konradmalinowski.gymtracker.domain.tr
 import com.konradmalinowski.gymtracker.notifications.OPEN_GOALS
 import com.konradmalinowski.gymtracker.notifications.OPEN_WORKOUT
 import com.konradmalinowski.gymtracker.ui.components.GUTTER
@@ -98,11 +99,11 @@ import com.konradmalinowski.gymtracker.ui.workout.rememberNow
 private class TopLevel(val route: Any, val label: String, val icon: ImageVector, val selected: ImageVector)
 
 private val TOP_LEVEL = listOf(
-    TopLevel(TodayRoute, "Today", Icons.Outlined.Today, Icons.Filled.Today),
-    TopLevel(PlansRoute, "Plans", Icons.Outlined.ViewList, Icons.Filled.ViewList),
-    TopLevel(ExercisesRoute, "Exercises", Icons.Outlined.FitnessCenter, Icons.Filled.FitnessCenter),
-    TopLevel(GoalsRoute, "Goals", Icons.Outlined.TaskAlt, Icons.Filled.TaskAlt),
-    TopLevel(ProgressRoute, "Progress", Icons.Outlined.Insights, Icons.Filled.Insights),
+    TopLevel(TodayRoute, tr("Today", "Dzisiaj"), Icons.Outlined.Today, Icons.Filled.Today),
+    TopLevel(PlansRoute, tr("Plans", "Plany"), Icons.Outlined.ViewList, Icons.Filled.ViewList),
+    TopLevel(ExercisesRoute, tr("Exercises", "Ćwiczenia"), Icons.Outlined.FitnessCenter, Icons.Filled.FitnessCenter),
+    TopLevel(GoalsRoute, tr("Goals", "Cele"), Icons.Outlined.TaskAlt, Icons.Filled.TaskAlt),
+    TopLevel(ProgressRoute, tr("Progress", "Postępy"), Icons.Outlined.Insights, Icons.Filled.Insights),
 )
 
 @Composable
@@ -162,7 +163,7 @@ private fun ResumeStrip(session: SessionEntity, onClick: () -> Unit) {
         Row(Modifier.navigationBarsPadding().heightIn(min = 56.dp).padding(horizontal = GUTTER), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
             Text(session.title, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(formatClock(((now - session.startedAt) / 1000).toInt()), style = Numerals.body)
-            Text("Resume", style = MaterialTheme.typography.labelLarge)
+            Text(tr("Resume", "Wróć"), style = MaterialTheme.typography.labelLarge)
         }
     }
 }

@@ -10,6 +10,7 @@ import com.konradmalinowski.gymtracker.data.repo.GoalRepository
 import com.konradmalinowski.gymtracker.data.repo.isDone
 import com.konradmalinowski.gymtracker.data.repo.isDueOn
 import com.konradmalinowski.gymtracker.domain.ALL_WEEKDAYS
+import com.konradmalinowski.gymtracker.domain.tr
 import com.konradmalinowski.gymtracker.notifications.REMINDER_SCHEDULED
 import com.konradmalinowski.gymtracker.notifications.ReminderScheduler
 import com.konradmalinowski.gymtracker.ui.Messenger
@@ -116,7 +117,7 @@ class ReminderFormViewModel @Inject constructor(
         repo.deleteReminder(reminder)
         scheduler.schedule(reminder.copy(isEnabled = false))
         onDone()
-        messenger.undo("Reminder deleted") {
+        messenger.undo(tr("Reminder deleted", "Przypomnienie usunięte")) {
             repo.saveReminder(reminder.copy(deletedAt = null))
             scheduler.schedule(reminder)
         }

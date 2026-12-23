@@ -22,6 +22,7 @@ import androidx.compose.ui.unit.dp
 import com.konradmalinowski.gymtracker.domain.WeightUnit
 import com.konradmalinowski.gymtracker.domain.loadPlates
 import com.konradmalinowski.gymtracker.domain.parseDecimal
+import com.konradmalinowski.gymtracker.domain.tr
 import com.konradmalinowski.gymtracker.ui.components.Entry
 import com.konradmalinowski.gymtracker.ui.components.Field
 import com.konradmalinowski.gymtracker.ui.components.GUTTER
@@ -41,13 +42,13 @@ fun PlatesSheet(request: PlatesRequest, unit: WeightUnit, onDismiss: () -> Unit)
     val targetKg = parseDecimal(target)?.let(unit::toKg)
     val load = targetKg?.let { loadPlates(it, bar, settings.platesKg) }
 
-    Sheet("Plates", onDismiss) {
-        Segments(listOf(false, true), ez, { if (it) "EZ bar, ${unit.format(settings.ezBarWeightKg)}" else "Barbell, ${unit.format(settings.barWeightKg)}" }, Modifier.padding(horizontal = GUTTER)) { ez = it }
-        Field(target, { target = it }, "Total weight", Modifier.padding(horizontal = GUTTER, vertical = 12.dp), suffix = unit.label, keyboard = decimalKeyboard)
+    Sheet(tr("Plates", "Talerze"), onDismiss) {
+        Segments(listOf(false, true), ez, { if (it) tr("EZ bar, ${unit.format(settings.ezBarWeightKg)}", "Sztanga łamana, ${unit.format(settings.ezBarWeightKg)}") else tr("Barbell, ${unit.format(settings.barWeightKg)}", "Sztanga, ${unit.format(settings.barWeightKg)}") }, Modifier.padding(horizontal = GUTTER)) { ez = it }
+        Field(target, { target = it }, tr("Total weight", "Łączny ciężar"), Modifier.padding(horizontal = GUTTER, vertical = 12.dp), suffix = unit.label, keyboard = decimalKeyboard)
         when {
-            targetKg == null -> Hint("Enter the weight you want on the bar.")
-            load == null -> Hint("The bar alone weighs ${unit.format(bar)}, which is more than that.")
-            load.perSide.isEmpty() -> Hint("Just the bar.")
+            targetKg == null -> Hint(tr("Enter the weight you want on the bar.", "Podaj ciężar, który chcesz mieć na sztandze."))
+            load == null -> Hint(tr("The bar alone weighs ${unit.format(bar)}, which is more than that.", "Sama sztanga waży ${unit.format(bar)}, czyli więcej."))
+            load.perSide.isEmpty() -> Hint(tr("Just the bar.", "Sama sztanga."))
             else -> {
                 val heaviest = load.perSide.maxOf { it.first }
                 Row(
@@ -65,12 +66,12 @@ fun PlatesSheet(request: PlatesRequest, unit: WeightUnit, onDismiss: () -> Unit)
                     }
                     Box(Modifier.width(24.dp).height(8.dp).background(MaterialTheme.colorScheme.outline))
                 }
-                Hint("On each side")
+                Hint(tr("On each side", "Na każdą stronę"))
                 load.perSide.forEach { (plate, count) -> Entry(unit.format(plate), trailing = { Text("× $count", style = Numerals.medium) }) }
             }
         }
         if (load != null && load.deltaKg > 0.01) {
-            Hint("Your plates make ${unit.format(load.achievedKg)}. That is ${unit.format(load.deltaKg)} short.")
+            Hint(tr("Your plates make ${unit.format(load.achievedKg)}. That is ${unit.format(load.deltaKg)} short.", "Z Twoich talerzy wychodzi ${unit.format(load.achievedKg)}. Brakuje ${unit.format(load.deltaKg)}."))
         }
     }
 }

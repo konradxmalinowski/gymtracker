@@ -24,9 +24,11 @@ import com.konradmalinowski.gymtracker.domain.SetValues
 import com.konradmalinowski.gymtracker.domain.Suggestion
 import com.konradmalinowski.gymtracker.domain.TrackingType
 import com.konradmalinowski.gymtracker.domain.suggestNext
+import com.konradmalinowski.gymtracker.domain.tr
 import com.konradmalinowski.gymtracker.notifications.RestTimer
 import com.konradmalinowski.gymtracker.ui.Messenger
 import dagger.hilt.android.lifecycle.HiltViewModel
+import javax.inject.Inject
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
@@ -40,7 +42,6 @@ import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import javax.inject.Inject
 
 data class SessionUi(
     /** Null once the workout has been deleted or discarded. */
@@ -101,7 +102,7 @@ class SessionViewModel @Inject constructor(
 
     // Typing produces many small writes; the lock keeps them in order, so ticking a set always wins over the edit before it.
     private val writes = Mutex()
-    private fun write(block: suspend () -> Unit) = messenger.run("The change was not saved. Try again.") { writes.withLock { block() } }
+    private fun write(block: suspend () -> Unit) = messenger.run(tr("The change was not saved. Try again.", "Zmiana nie została zapisana. Spróbuj ponownie.")) { writes.withLock { block() } }
 
     fun saveValues(setId: String, values: SetValues) = write {
         workouts.updateSet(setId) {
@@ -116,7 +117,7 @@ class SessionViewModel @Inject constructor(
             onRecord()
             val types = result.records.map { RecordType.of(it.recordType) }.distinct()
             val main = listOf(RecordType.MAX_WEIGHT, RecordType.ESTIMATED_1RM).firstOrNull { it in types } ?: types.first()
-            messenger.show("New record: ${main.label.lowercase()}" + if (types.size > 1) " and ${types.size - 1} more" else "")
+            messenger.show(tr("New record: ${main.label.lowercase()}", "Nowy rekord: ${main.label.lowercase()}") + if (types.size > 1) tr(" and ${types.size - 1} more", " i jeszcze ${types.size - 1}") else "")
         }
     }
 
@@ -128,7 +129,7 @@ class SessionViewModel @Inject constructor(
     fun addDrop(setId: String) = write { workouts.addDrop(setId) }
     fun deleteSet(setId: String) = write {
         val at = workouts.deleteSet(setId)
-        messenger.undo("Set deleted") { workouts.restoreSet(setId, at) }
+        messenger.undo(tr("Set deleted", "Seria usunięta")) { workouts.restoreSet(setId, at) }
     }
 
     fun applySuggestion(item: LoggedExercise, suggestion: Suggestion) = write {
@@ -141,7 +142,7 @@ class SessionViewModel @Inject constructor(
 
     fun removeExercise(entryId: String) = write {
         val at = workouts.removeExercise(entryId)
-        messenger.undo("Exercise removed") { workouts.restoreExercise(entryId, at) }
+        messenger.undo(tr("Exercise removed", "Ćwiczenie usunięte")) { workouts.restoreExercise(entryId, at) }
     }
 
     fun reorder(ids: List<String>) = write { workouts.reorderExercises(sessionId, ids) }
@@ -173,10 +174,10 @@ class SessionViewModel @Inject constructor(
     fun delete(onDone: () -> Unit) = write {
         onDone()
         workouts.delete(sessionId)
-        messenger.show("Workout deleted")
+        messenger.show(tr("Workout deleted", "Trening usunięty"))
     }
 
-    fun share(bitmap: Bitmap, onReady: (Uri) -> Unit) = messenger.run("The image could not be created.") { onReady(photos.shareable(bitmap)) }
+    fun share(bitmap: Bitmap, onReady: (Uri) -> Unit) = messenger.run(tr("The image could not be created.", "Nie udało się utworzyć obrazu.")) { onReady(photos.shareable(bitmap)) }
 }
 
 private fun <K, V : Any> Map<K, V?>.mapNotNullValues(): Map<K, V> = buildMap { this@mapNotNullValues.forEach { (k, v) -> if (v != null) put(k, v) } }

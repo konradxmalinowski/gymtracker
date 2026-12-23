@@ -28,8 +28,8 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.IconToggleButton
 import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.IconToggleButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
@@ -67,6 +67,7 @@ import com.konradmalinowski.gymtracker.domain.describeSet
 import com.konradmalinowski.gymtracker.domain.formatClock
 import com.konradmalinowski.gymtracker.domain.parseClock
 import com.konradmalinowski.gymtracker.domain.parseDecimal
+import com.konradmalinowski.gymtracker.domain.tr
 import com.konradmalinowski.gymtracker.domain.trimNumber
 import com.konradmalinowski.gymtracker.ui.components.GUTTER
 import com.konradmalinowski.gymtracker.ui.theme.LocalSettings
@@ -115,12 +116,12 @@ fun SetTableHead(tracking: TrackingType, live: Boolean) {
         Modifier.fillMaxWidth().padding(start = GUTTER, end = 4.dp, bottom = 4.dp),
         horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        Text("Set", Modifier.width(LABEL_WIDTH), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        if (live) Head("Last time", LAST_WEIGHT, TextAlign.Start)
+        Text(tr("Set", "Seria"), Modifier.width(LABEL_WIDTH), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (live) Head(tr("Last time", "Ostatnio"), LAST_WEIGHT, TextAlign.Start)
         if (tracking.hasDistance) Head("km")
         if (tracking.hasWeight) Head(unit.label)
-        if (tracking.hasReps) Head("Reps")
-        if (tracking.hasDuration) Head("Time")
+        if (tracking.hasReps) Head(tr("Reps", "Powtórzenia"))
+        if (tracking.hasDuration) Head(tr("Time", "Czas"))
         Box(Modifier.width(48.dp))
     }
 }
@@ -173,7 +174,7 @@ fun SetRow(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Column(
-                Modifier.width(LABEL_WIDTH).heightIn(min = 48.dp).clickable(onClickLabel = "Set options", onClick = onOptions),
+                Modifier.width(LABEL_WIDTH).heightIn(min = 48.dp).clickable(onClickLabel = tr("Set options", "Opcje serii"), onClick = onOptions),
                 verticalArrangement = Arrangement.Center,
             ) {
                 Text(label, style = Numerals.body)
@@ -193,17 +194,17 @@ fun SetRow(
                 else -> 1
             }
             val submit = { if (live && !set.isCompleted) toggle() else focusManager.clearFocus() }
-            if (tracking.hasDistance) Cell(draft.distance, "Distance in kilometres, set $label", KeyboardType.Decimal, false, submit) { change(draft.copy(distance = it.decimalOnly())) }
-            if (tracking.hasWeight) Cell(draft.weight, "Weight in ${unit.label}, set $label", KeyboardType.Decimal, lastField == 1, submit) { change(draft.copy(weight = it.decimalOnly())) }
-            if (tracking.hasReps) Cell(draft.reps, "Repetitions, set $label", KeyboardType.Number, lastField == 2, submit) { change(draft.copy(reps = it.filter(Char::isDigit).take(4))) }
-            if (tracking.hasDuration) Cell(draft.time, "Time, set $label", KeyboardType.Number, true, submit) { change(draft.copy(time = clockFromDigits(it))) }
+            if (tracking.hasDistance) Cell(draft.distance, tr("Distance in kilometres, set $label", "Dystans w kilometrach, seria $label"), KeyboardType.Decimal, false, submit) { change(draft.copy(distance = it.decimalOnly())) }
+            if (tracking.hasWeight) Cell(draft.weight, tr("Weight in ${unit.label}, set $label", "Ciężar w ${unit.label}, seria $label"), KeyboardType.Decimal, lastField == 1, submit) { change(draft.copy(weight = it.decimalOnly())) }
+            if (tracking.hasReps) Cell(draft.reps, tr("Repetitions, set $label", "Powtórzenia, seria $label"), KeyboardType.Number, lastField == 2, submit) { change(draft.copy(reps = it.filter(Char::isDigit).take(4))) }
+            if (tracking.hasDuration) Cell(draft.time, tr("Time, set $label", "Czas, seria $label"), KeyboardType.Number, true, submit) { change(draft.copy(time = clockFromDigits(it))) }
             if (live) {
                 IconToggleButton(
                     checked = set.isCompleted, onCheckedChange = { toggle() }, enabled = set.isCompleted || loggable,
                     colors = IconButtonDefaults.iconToggleButtonColors(),
                     modifier = Modifier.size(48.dp).semantics {
-                        contentDescription = "Set $label done"
-                        stateDescription = if (set.isCompleted) "Done" else "Not done"
+                        contentDescription = tr("Set $label done", "Seria $label zrobiona")
+                        stateDescription = if (set.isCompleted) tr("Done", "Zrobione") else tr("Not done", "Niezrobiona")
                     },
                 ) {
                     val color = if (set.isCompleted) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.surface
@@ -214,7 +215,7 @@ fun SetRow(
                     ) { if (set.isCompleted) Icon(Icons.Filled.Check, null, Modifier.size(20.dp), MaterialTheme.colorScheme.onTertiary) }
                 }
             } else {
-                IconButton(onOptions) { Icon(Icons.Outlined.MoreVert, "Options for set $label", tint = MaterialTheme.colorScheme.onSurfaceVariant) }
+                IconButton(onOptions) { Icon(Icons.Outlined.MoreVert, tr("Options for set $label", "Opcje serii $label"), tint = MaterialTheme.colorScheme.onSurfaceVariant) }
             }
         }
         if (!set.note.isNullOrEmpty()) {
@@ -231,7 +232,7 @@ fun SetRow(
                 }
                 Nudge("−${trimNumber(unit.step)} ${unit.label}") { weightBy(-unit.step) }
                 Nudge("+${trimNumber(unit.step)} ${unit.label}") { weightBy(unit.step) }
-                TextButton({ onPlates(values.weightKg) }) { Text("Plates") }
+                TextButton({ onPlates(values.weightKg) }) { Text(tr("Plates", "Talerze")) }
             }
         }
     }
@@ -249,11 +250,11 @@ private fun String.decimalOnly(): String {
 
 private fun SetType.shortLabel() = when (this) {
     SetType.NORMAL -> null
-    SetType.WARMUP -> "Warm-up"
-    SetType.DROP -> "Drop"
-    SetType.FAILURE -> "Failure"
-    SetType.ASSISTED -> "Assist"
-    SetType.PARTIAL -> "Partial"
+    SetType.WARMUP -> tr("Warm-up", "Rozgrz.")
+    SetType.DROP -> tr("Drop", "Drop")
+    SetType.FAILURE -> tr("Failure", "Upadek")
+    SetType.ASSISTED -> tr("Assist", "Asek.")
+    SetType.PARTIAL -> tr("Partial", "Część.")
 }
 
 private fun shortSet(v: SetValues, tracking: TrackingType, unit: WeightUnit) =

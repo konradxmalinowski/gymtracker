@@ -6,6 +6,7 @@ import com.konradmalinowski.gymtracker.data.db.PlanExerciseRow
 import com.konradmalinowski.gymtracker.data.db.PlanRow
 import com.konradmalinowski.gymtracker.data.repo.PlanRepository
 import com.konradmalinowski.gymtracker.data.repo.WorkoutRepository
+import com.konradmalinowski.gymtracker.domain.tr
 import com.konradmalinowski.gymtracker.ui.Messenger
 import com.konradmalinowski.gymtracker.ui.asState
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -27,7 +28,7 @@ class PlansViewModel @Inject constructor(private val repo: PlanRepository, priva
     fun duplicate(id: String) = messenger.run { repo.duplicate(id) }
     fun delete(plan: PlanRow) = messenger.run {
         repo.delete(plan.id)
-        messenger.undo("Plan deleted") {
+        messenger.undo(tr("Plan deleted", "Plan usunięty")) {
             repo.restore(plan.id)
             if (plan.isActive) repo.setActive(plan.id, true)
         }
@@ -45,7 +46,7 @@ class PlanViewModel @Inject constructor(handle: SavedStateHandle, private val re
     fun delete(wasActive: Boolean, onDone: () -> Unit) = messenger.run {
         onDone()
         repo.delete(id)
-        messenger.undo("Plan deleted") {
+        messenger.undo(tr("Plan deleted", "Plan usunięty")) {
             repo.restore(id)
             if (wasActive) repo.setActive(id, true)
         }
@@ -56,7 +57,7 @@ class PlanViewModel @Inject constructor(handle: SavedStateHandle, private val re
     fun reorderDays(ids: List<String>) = messenger.run { repo.reorderDays(id, ids) }
     fun deleteDay(dayId: String) = messenger.run {
         repo.setDayDeleted(dayId, true)
-        messenger.undo("Day deleted") { repo.setDayDeleted(dayId, false) }
+        messenger.undo(tr("Day deleted", "Dzień usunięty")) { repo.setDayDeleted(dayId, false) }
     }
 }
 
@@ -85,13 +86,13 @@ class PlanDayViewModel @Inject constructor(
 
     fun remove(rowId: String) = messenger.run {
         repo.editExercise(rowId) { it.copy(deletedAt = System.currentTimeMillis()) }
-        messenger.undo("Exercise removed") { repo.editExercise(rowId) { it.copy(deletedAt = null) } }
+        messenger.undo(tr("Exercise removed", "Ćwiczenie usunięte")) { repo.editExercise(rowId) { it.copy(deletedAt = null) } }
     }
 
     fun delete(onDone: () -> Unit) = messenger.run {
         onDone()
         repo.setDayDeleted(id, true)
-        messenger.undo("Day deleted") { repo.setDayDeleted(id, false) }
+        messenger.undo(tr("Day deleted", "Dzień usunięty")) { repo.setDayDeleted(id, false) }
     }
 
     fun start(open: (String) -> Unit) = messenger.run { open(workouts.startFromPlanDay(id)) }

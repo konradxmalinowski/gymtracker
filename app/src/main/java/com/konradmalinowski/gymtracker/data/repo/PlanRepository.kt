@@ -7,6 +7,7 @@ import com.konradmalinowski.gymtracker.data.db.PlanDayExerciseEntity
 import com.konradmalinowski.gymtracker.data.db.PlanDayRow
 import com.konradmalinowski.gymtracker.data.db.PlanEntity
 import com.konradmalinowski.gymtracker.domain.newId
+import com.konradmalinowski.gymtracker.domain.tr
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -60,7 +61,7 @@ class PlanRepository @Inject constructor(private val db: GymDatabase) {
 
     suspend fun duplicate(id: String): String? = db.withTransaction {
         val source = dao.plan(id) ?: return@withTransaction null
-        val copy = source.copy(id = newId(), name = "${source.name} (copy)", isActive = false, createdAt = now(), updatedAt = now())
+        val copy = source.copy(id = newId(), name = tr("${source.name} (copy)", "${source.name} (kopia)"), isActive = false, createdAt = now(), updatedAt = now())
         dao.upsertPlan(copy)
         dao.days(id).forEach { copyDay(it, copy.id, it.name, it.sortOrder) }
         copy.id
@@ -86,7 +87,7 @@ class PlanRepository @Inject constructor(private val db: GymDatabase) {
     }
 
     suspend fun duplicateDay(id: String) = db.withTransaction {
-        dao.day(id)?.let { copyDay(it, it.planId, "${it.name} (copy)", (dao.days(it.planId).maxOfOrNull { d -> d.sortOrder } ?: 0) + 1) }
+        dao.day(id)?.let { copyDay(it, it.planId, tr("${it.name} (copy)", "${it.name} (kopia)"), (dao.days(it.planId).maxOfOrNull { d -> d.sortOrder } ?: 0) + 1) }
     }
 
     suspend fun setDayDeleted(id: String, deleted: Boolean) = db.withTransaction {

@@ -1,14 +1,16 @@
 package com.konradmalinowski.gymtracker.domain
 
-enum class RecordType(val key: String, val label: String) {
-    MAX_WEIGHT("max_weight", "Heaviest set"),
-    ESTIMATED_1RM("estimated_1rm", "Estimated 1RM"),
-    WEIGHT_AT_REPS("weight_at_reps", "Best weight for reps"),
-    MAX_REPS("max_reps", "Most reps"),
-    MAX_SET_VOLUME("max_set_volume", "Highest set volume"),
-    MAX_SESSION_VOLUME("max_session_volume", "Highest session volume"),
-    MAX_DURATION("max_duration", "Longest time"),
-    MAX_DISTANCE("max_distance", "Longest distance");
+enum class RecordType(val key: String, private val en: String, private val pl: String) {
+    MAX_WEIGHT("max_weight", "Heaviest set", "Najcięższa seria"),
+    ESTIMATED_1RM("estimated_1rm", "Estimated 1RM", "Szacowany 1RM"),
+    WEIGHT_AT_REPS("weight_at_reps", "Best weight for reps", "Najlepszy ciężar na powtórzenia"),
+    MAX_REPS("max_reps", "Most reps", "Najwięcej powtórzeń"),
+    MAX_SET_VOLUME("max_set_volume", "Highest set volume", "Największa objętość serii"),
+    MAX_SESSION_VOLUME("max_session_volume", "Highest session volume", "Największa objętość treningu"),
+    MAX_DURATION("max_duration", "Longest time", "Najdłuższy czas"),
+    MAX_DISTANCE("max_distance", "Longest distance", "Najdłuższy dystans");
+
+    val label get() = tr(en, pl)
 
     companion object {
         fun of(key: String) = entries.firstOrNull { it.key == key } ?: MAX_WEIGHT

@@ -16,6 +16,8 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.Dp
 import coil3.compose.AsyncImage
 import com.konradmalinowski.gymtracker.data.db.SessionRow
+import com.konradmalinowski.gymtracker.domain.Noun
+import com.konradmalinowski.gymtracker.domain.count
 import com.konradmalinowski.gymtracker.domain.formatDuration
 import com.konradmalinowski.gymtracker.domain.relative
 import com.konradmalinowski.gymtracker.ui.theme.LocalSettings
@@ -30,14 +32,14 @@ fun SessionEntry(row: SessionRow, today: LocalDate, onClick: () -> Unit) {
     val facts = listOfNotNull(
         LocalDate.parse(session.localDate).relative(today),
         session.durationSeconds?.takeIf { it > 0 }?.let(::formatDuration),
-        row.recordCount.takeIf { it > 0 }?.let { count(it, "record") },
+        row.recordCount.takeIf { it > 0 }?.let { count(it, Noun.RECORD) },
     ).joinToString(", ")
     Entry(
         session.title, supporting = listOfNotNull(facts, row.exerciseNames).joinToString("\n"), onClick = onClick,
         trailing = {
             Column(horizontalAlignment = Alignment.End) {
                 Text(unit.volume(session.totalVolumeKg ?: 0.0), style = Numerals.body)
-                Text(count(session.totalSets ?: 0, "set"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(count(session.totalSets ?: 0, Noun.SET), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         },
     )

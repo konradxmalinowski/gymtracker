@@ -40,6 +40,7 @@ import com.konradmalinowski.gymtracker.domain.Suggestion
 import com.konradmalinowski.gymtracker.domain.TrackingType
 import com.konradmalinowski.gymtracker.domain.WeightUnit
 import com.konradmalinowski.gymtracker.domain.formatClock
+import com.konradmalinowski.gymtracker.domain.tr
 import com.konradmalinowski.gymtracker.domain.trimNumber
 import com.konradmalinowski.gymtracker.ui.components.Chips
 import com.konradmalinowski.gymtracker.ui.components.Entry
@@ -66,10 +67,10 @@ fun targetText(sets: Int?, min: Int?, max: Int?, rpe: Double?, rest: Int?): Stri
     val core = when {
         sets != null && reps != null -> "$sets × $reps"
         sets != null -> if (sets == 1) "1 set" else "$sets sets"
-        reps != null -> "$reps reps"
+        reps != null -> tr("$reps reps", "$reps powt.")
         else -> null
     }
-    return listOfNotNull(listOfNotNull(core, rpe?.let { "@ RPE ${trimNumber(it, 1)}" }).joinToString(" ").ifEmpty { null }, rest?.let { "rest ${formatClock(it)}" })
+    return listOfNotNull(listOfNotNull(core, rpe?.let { "@ RPE ${trimNumber(it, 1)}" }).joinToString(" ").ifEmpty { null }, rest?.let { tr("rest ${formatClock(it)}", "przerwa ${formatClock(it)}") })
         .joinToString(", ").ifEmpty { null }
 }
 
@@ -79,9 +80,9 @@ private fun Suggestion.text(unit: WeightUnit): String? {
     val load = "${unit.format(weightKg ?: return null)} × ${reps ?: return null}"
     return when (advice) {
         Advice.FIRST_TIME -> null
-        Advice.INCREASE_WEIGHT -> "Go up to $load"
-        Advice.ADD_REP -> "One more rep: $load"
-        Advice.REPEAT -> "Stay at $load"
+        Advice.INCREASE_WEIGHT -> tr("Go up to $load", "Wejdź na $load")
+        Advice.ADD_REP -> tr("One more rep: $load", "Jedno powtórzenie więcej: $load")
+        Advice.REPEAT -> tr("Stay at $load", "Zostań przy $load")
     }
 }
 
@@ -130,7 +131,7 @@ fun LazyListScope.exerciseLog(ui: SessionUi, live: Boolean, vm: SessionViewModel
             Column(Modifier.animateItem().supersetMark(inSuperset)) {
                 TextButton({ vm.addSet(item.entry.id) }, Modifier.padding(start = 4.dp)) {
                     Icon(Icons.Outlined.Add, null, Modifier.padding(end = 8.dp))
-                    Text("Add set")
+                    Text(tr("Add set", "Dodaj serię"))
                 }
             }
         }
@@ -163,27 +164,27 @@ private fun LazyItemScope.ExerciseHead(
     if (position > 0) Rule()
     Row(Modifier.fillMaxWidth().padding(start = GUTTER, end = 4.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(
-            Modifier.weight(1f).heightIn(min = 48.dp).clickable(onClickLabel = "Exercise details") { openExercise(item.entry.exerciseId) },
+            Modifier.weight(1f).heightIn(min = 48.dp).clickable(onClickLabel = tr("Exercise details", "Szczegóły ćwiczenia")) { openExercise(item.entry.exerciseId) },
             verticalArrangement = Arrangement.Center,
         ) {
             Text(item.name, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium)
-            val target = ui.targets[item.entry.exerciseId]?.text()?.let { "Target $it" }
-            val rest = item.entry.restSecondsOverride?.let { "rest ${formatClock(it)}" }
-            val line = listOfNotNull("Superset".takeIf { inSuperset }, target, rest.takeIf { live }).joinToString(", ").replace("Superset, Target", "Superset, target")
+            val target = ui.targets[item.entry.exerciseId]?.text()?.let { tr("Target $it", "Cel $it") }
+            val rest = item.entry.restSecondsOverride?.let { tr("rest ${formatClock(it)}", "przerwa ${formatClock(it)}") }
+            val line = listOfNotNull(tr("Superset", "Superseria").takeIf { inSuperset }, target, rest.takeIf { live }).joinToString(", ").replace(tr("Superset, Target", "Superseria, cel"), tr("Superset, target", "Superseria, cel"))
             if (line.isNotEmpty()) Text(line, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         val next = all.getOrNull(position + 1)
         OverflowMenu(
             buildList {
-                add(MenuAction(if (item.entry.note == null) "Add note" else "Edit note") { dialogs.note = item })
-                if (live) add(MenuAction("Rest time") { dialogs.rest = item })
+                add(MenuAction(if (item.entry.note == null) tr("Add note", "Dodaj notatkę") else tr("Edit note", "Edytuj notatkę")) { dialogs.note = item })
+                if (live) add(MenuAction(tr("Rest time", "Czas przerwy")) { dialogs.rest = item })
                 if (next != null && (!inSuperset || next.entry.supersetGroup != item.entry.supersetGroup)) {
-                    add(MenuAction("Superset with ${next.name}") { vm.supersetWithNext(item.entry.id) })
+                    add(MenuAction(tr("Superset with ${next.name}", "Superseria z: ${next.name}")) { vm.supersetWithNext(item.entry.id) })
                 }
-                if (inSuperset) add(MenuAction("Leave superset") { vm.leaveSuperset(item.entry.id) })
-                add(MenuAction("Remove exercise", destructive = true) { vm.removeExercise(item.entry.id) })
+                if (inSuperset) add(MenuAction(tr("Leave superset", "Rozłącz superserię")) { vm.leaveSuperset(item.entry.id) })
+                add(MenuAction(tr("Remove exercise", "Usuń ćwiczenie"), destructive = true) { vm.removeExercise(item.entry.id) })
             },
-            "Options for ${item.name}",
+            tr("Options for ${item.name}", "Opcje: ${item.name}"),
         )
     }
     listOfNotNull(item.entry.note, item.userData?.note).distinct().forEach {
@@ -195,7 +196,7 @@ private fun LazyItemScope.ExerciseHead(
     if (live && open && advice != null) {
         Row(Modifier.fillMaxWidth().padding(start = GUTTER, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(advice, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary)
-            TextButton({ vm.applySuggestion(item, suggestion) }) { Text("Use") }
+            TextButton({ vm.applySuggestion(item, suggestion) }) { Text(tr("Use", "Użyj")) }
         }
     }
     if (item.sets.isNotEmpty()) SetTableHead(item.tracking, live)
@@ -213,36 +214,36 @@ fun LogDialogHost(ui: SessionUi, live: Boolean, vm: SessionViewModel, dialogs: L
         else {
             var noteOpen by rememberSaveable(id) { mutableStateOf(false) }
             val isDrop = set.parentSetId != null
-            Sheet("Set ${setLabels(item.sets)[id]}, ${item.name}", { dialogs.set = null }) {
+            Sheet(tr("Set ${setLabels(item.sets)[id]}, ${item.name}", "Seria ${setLabels(item.sets)[id]}, ${item.name}"), { dialogs.set = null }) {
                 if (!isDrop) {
-                    Text("Type", Modifier.padding(horizontal = GUTTER, vertical = 4.dp), style = MaterialTheme.typography.labelLarge)
+                    Text(tr("Type", "Rodzaj"), Modifier.padding(horizontal = GUTTER, vertical = 4.dp), style = MaterialTheme.typography.labelLarge)
                     Chips(SetType.entries - SetType.DROP, { it == set.type }, { it.label }, Modifier.padding(horizontal = GUTTER)) { vm.setType(id, it) }
                     Text(
                         when (set.type) {
-                            SetType.WARMUP -> "Left out of volume and records."
-                            SetType.ASSISTED, SetType.PARTIAL -> "Counted as a set, left out of volume and records."
-                            else -> "Counts towards volume and records."
+                            SetType.WARMUP -> tr("Left out of volume and records.", "Nie liczy się do objętości ani rekordów.")
+                            SetType.ASSISTED, SetType.PARTIAL -> tr("Counted as a set, left out of volume and records.", "Liczy się jako seria, ale nie do objętości ani rekordów.")
+                            else -> tr("Counts towards volume and records.", "Liczy się do objętości i rekordów.")
                         },
                         Modifier.padding(horizontal = GUTTER, vertical = 4.dp), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
-                Text("Effort (RPE)", Modifier.padding(start = GUTTER, top = 8.dp, bottom = 4.dp), style = MaterialTheme.typography.labelLarge)
+                Text(tr("Effort (RPE)", "Wysiłek (RPE)"), Modifier.padding(start = GUTTER, top = 8.dp, bottom = 4.dp), style = MaterialTheme.typography.labelLarge)
                 Chips(RPE_STEPS, { it == set.rpe }, { trimNumber(it, 1) }, Modifier.padding(horizontal = GUTTER)) { vm.setRpe(id, if (it == set.rpe) null else it) }
-                if (!isDrop) Entry("Add a drop", supporting = "Lighter weight straight after this set", onClick = {
+                if (!isDrop) Entry(tr("Add a drop", "Dodaj drop set"), supporting = tr("Lighter weight straight after this set", "Mniejszy ciężar od razu po tej serii"), onClick = {
                     dialogs.set = null
                     vm.addDrop(id)
                 })
-                Entry(if (set.note.isNullOrEmpty()) "Add note" else "Edit note", supporting = set.note, onClick = { noteOpen = true })
-                Entry("Delete set", titleColor = MaterialTheme.colorScheme.error, onClick = {
+                Entry(if (set.note.isNullOrEmpty()) tr("Add note", "Dodaj notatkę") else tr("Edit note", "Edytuj notatkę"), supporting = set.note, onClick = { noteOpen = true })
+                Entry(tr("Delete set", "Usuń serię"), titleColor = MaterialTheme.colorScheme.error, onClick = {
                     dialogs.set = null
                     vm.deleteSet(id)
                 })
             }
-            if (noteOpen) TextDialog("Set note", "Note", set.note.orEmpty(), { noteOpen = false }, optional = true, lines = 2) { vm.setSetNote(id, it) }
+            if (noteOpen) TextDialog(tr("Set note", "Notatka do serii"), tr("Note", "Notatka"), set.note.orEmpty(), { noteOpen = false }, optional = true, lines = 2) { vm.setSetNote(id, it) }
         }
     }
     dialogs.note?.let { item ->
-        TextDialog("Note for this workout", "Note", item.entry.note.orEmpty(), { dialogs.note = null }, optional = true, lines = 3) { vm.setExerciseNote(item.entry.id, it) }
+        TextDialog(tr("Note for this workout", "Notatka do tego treningu"), tr("Note", "Notatka"), item.entry.note.orEmpty(), { dialogs.note = null }, optional = true, lines = 3) { vm.setExerciseNote(item.entry.id, it) }
     }
     dialogs.rest?.let { item ->
         RestDialog(item.entry.restSecondsOverride, { dialogs.rest = null }) { vm.setExerciseRest(item.entry.id, it) }

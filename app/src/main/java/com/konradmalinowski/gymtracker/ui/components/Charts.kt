@@ -42,6 +42,7 @@ import androidx.compose.ui.unit.dp
 import com.konradmalinowski.gymtracker.domain.APP_LOCALE
 import com.konradmalinowski.gymtracker.domain.monday
 import com.konradmalinowski.gymtracker.domain.short
+import com.konradmalinowski.gymtracker.domain.tr
 import com.konradmalinowski.gymtracker.ui.theme.Numerals
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
@@ -83,7 +84,7 @@ fun LineChart(points: List<ChartPoint>, format: (Double) -> String, description:
                 .padding(top = 12.dp)
                 .height(168.dp)
                 .semantics {
-                    contentDescription = "$description. ${if (points.size == 1) "1 entry" else "${points.size} entries"}, from ${format(low)} to ${format(high)}, latest ${format(points.last().value)}."
+                    contentDescription = tr("$description. ${if (points.size == 1) "1 entry" else "${points.size} entries"}, from ${format(low)} to ${format(high)}, latest ${format(points.last().value)}.", "$description. Wpisy: ${points.size}, od ${format(low)} do ${format(high)}, ostatni ${format(points.last().value)}.")
                 }
                 .pointerInput(points) { detectTapGestures { pick(it.x, size.width.toFloat()) } }
                 .pointerInput(points) { detectHorizontalDragGestures { change, _ -> pick(change.position.x, size.width.toFloat()) } },
@@ -139,7 +140,7 @@ fun BarChart(bars: List<ChartBar>, format: (Double) -> String, description: Stri
                 .fillMaxWidth()
                 .padding(top = 12.dp)
                 .height(144.dp)
-                .semantics { contentDescription = "$description. Highest ${format(bars.maxOf { it.value })}, latest ${format(bars.last().value)}." }
+                .semantics { contentDescription = tr("$description. Highest ${format(bars.maxOf { it.value })}, latest ${format(bars.last().value)}.", "$description. Najwięcej ${format(bars.maxOf { it.value })}, ostatnio ${format(bars.last().value)}.") }
                 .pointerInput(bars) { detectTapGestures { picked = (it.x / size.width * bars.size).toInt().coerceIn(bars.indices) } }
                 .pointerInput(bars) {
                     detectHorizontalDragGestures { change, _ -> picked = (change.position.x / size.width * bars.size).toInt().coerceIn(bars.indices) }

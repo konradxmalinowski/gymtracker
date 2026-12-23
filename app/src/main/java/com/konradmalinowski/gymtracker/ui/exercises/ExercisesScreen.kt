@@ -1,7 +1,5 @@
 package com.konradmalinowski.gymtracker.ui.exercises
 
-import com.konradmalinowski.gymtracker.domain.sentenceCase
-
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -60,10 +58,17 @@ import com.konradmalinowski.gymtracker.domain.BODY_PARTS
 import com.konradmalinowski.gymtracker.domain.CATEGORIES
 import com.konradmalinowski.gymtracker.domain.EQUIPMENT
 import com.konradmalinowski.gymtracker.domain.LEVELS
+import com.konradmalinowski.gymtracker.domain.categoryLabel
+import com.konradmalinowski.gymtracker.domain.levelLabel
+import com.konradmalinowski.gymtracker.domain.mechanicLabel
 import com.konradmalinowski.gymtracker.domain.MUSCLES
+import com.konradmalinowski.gymtracker.domain.Noun
 import com.konradmalinowski.gymtracker.domain.bodyPartLabel
+import com.konradmalinowski.gymtracker.domain.count
 import com.konradmalinowski.gymtracker.domain.equipmentLabel
 import com.konradmalinowski.gymtracker.domain.muscleLabel
+import com.konradmalinowski.gymtracker.domain.sentenceCase
+import com.konradmalinowski.gymtracker.domain.tr
 import com.konradmalinowski.gymtracker.ui.components.Chips
 import com.konradmalinowski.gymtracker.ui.components.Empty
 import com.konradmalinowski.gymtracker.ui.components.Entry
@@ -75,7 +80,6 @@ import com.konradmalinowski.gymtracker.ui.components.Page
 import com.konradmalinowski.gymtracker.ui.components.Section
 import com.konradmalinowski.gymtracker.ui.components.Sheet
 import com.konradmalinowski.gymtracker.ui.components.SwitchEntry
-import com.konradmalinowski.gymtracker.ui.components.count
 import com.konradmalinowski.gymtracker.ui.components.toggle
 import com.konradmalinowski.gymtracker.ui.theme.gym
 import com.konradmalinowski.gymtracker.ui.workout.name
@@ -83,13 +87,13 @@ import kotlinx.coroutines.flow.map
 
 @Composable
 fun ExercisesScreen(vm: ExercisesViewModel, openExercise: (String) -> Unit, onCreate: () -> Unit) {
-    Page("Exercises", actions = { IconButton(onCreate) { Icon(Icons.Outlined.Add, "Create exercise") } }) { padding ->
+    Page(tr("Exercises", "Ćwiczenia"), actions = { IconButton(onCreate) { Icon(Icons.Outlined.Add, tr("Create exercise", "Utwórz ćwiczenie")) } }) { padding ->
         ExerciseList(vm, padding, onCreate) { row ->
             ExerciseEntry(row, { openExercise(row.id) }) {
                 IconToggleButton(row.isFavorite, { vm.setFavorite(row.id, it) }) {
                     Icon(
                         if (row.isFavorite) Icons.Filled.Star else Icons.Outlined.StarOutline,
-                        if (row.isFavorite) "Remove ${row.name} from favourites" else "Add ${row.name} to favourites",
+                        if (row.isFavorite) tr("Remove ${row.name} from favourites", "Usuń ${row.name} z ulubionych") else tr("Add ${row.name} to favourites", "Dodaj ${row.name} do ulubionych"),
                         tint = if (row.isFavorite) MaterialTheme.gym.record else MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
@@ -102,14 +106,14 @@ fun ExercisesScreen(vm: ExercisesViewModel, openExercise: (String) -> Unit, onCr
 fun PickerScreen(vm: ExercisesViewModel, onBack: () -> Unit, onCreate: () -> Unit) {
     val chosen by vm.chosen.collectAsStateWithLifecycle()
     Page(
-        "Add exercises", onBack, actions = { IconButton(onCreate) { Icon(Icons.Outlined.Add, "Create exercise") } },
+        tr("Add exercises", "Dodaj ćwiczenia"), onBack, actions = { IconButton(onCreate) { Icon(Icons.Outlined.Add, tr("Create exercise", "Utwórz ćwiczenie")) } },
         bottomBar = {
             if (chosen.isNotEmpty()) {
                 Surface(color = MaterialTheme.colorScheme.surfaceContainer) {
                     Button(
                         { vm.confirm(onBack) },
                         Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = GUTTER, vertical = 12.dp).heightIn(min = 52.dp), shape = MaterialTheme.shapes.small,
-                    ) { Text("Add ${count(chosen.size, "exercise")}") }
+                    ) { Text(tr("Add ${count(chosen.size, Noun.EXERCISE)}", "Dodaj ${count(chosen.size, Noun.EXERCISE)}")) }
                 }
             }
         },
@@ -123,7 +127,7 @@ fun PickerScreen(vm: ExercisesViewModel, onBack: () -> Unit, onCreate: () -> Uni
 
 @Composable
 private fun ExerciseEntry(row: ExerciseRow, onClick: (() -> Unit)?, modifier: Modifier = Modifier, trailing: @Composable () -> Unit) = Entry(
-    row.name, modifier, supporting = listOfNotNull(row.muscleList.firstOrNull()?.let(::muscleLabel), equipmentLabel(row.equipment), "Yours".takeIf { row.source == "custom" }).joinToString(", "),
+    row.name, modifier, supporting = listOfNotNull(row.muscleList.firstOrNull()?.let(::muscleLabel), equipmentLabel(row.equipment), tr("Yours", "Własne").takeIf { row.source == "custom" }).joinToString(", "),
     onClick = onClick, leading = { ExerciseThumb(row.images, 52.dp) }, trailing = trailing,
 )
 
@@ -146,19 +150,19 @@ private fun ExerciseList(vm: ExercisesViewModel, padding: PaddingValues, onCreat
         Row(Modifier.padding(start = GUTTER, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             OutlinedTextField(
                 filter.query, { vm.filter.value = filter.copy(query = it) }, Modifier.weight(1f), singleLine = true, shape = MaterialTheme.shapes.small,
-                placeholder = { Text("Name, muscle or equipment", maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                placeholder = { Text(tr("Name, muscle or equipment", "Nazwa, mięsień lub sprzęt"), maxLines = 1, overflow = TextOverflow.Ellipsis) },
                 leadingIcon = { Icon(Icons.Outlined.Search, null) },
-                trailingIcon = { if (filter.query.isNotEmpty()) IconButton({ vm.filter.value = filter.copy(query = "") }) { Icon(Icons.Outlined.Close, "Clear search") } },
+                trailingIcon = { if (filter.query.isNotEmpty()) IconButton({ vm.filter.value = filter.copy(query = "") }) { Icon(Icons.Outlined.Close, tr("Clear search", "Wyczyść wyszukiwanie")) } },
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search), keyboardActions = KeyboardActions(onSearch = { focus.clearFocus() }),
             )
             IconButton({ filtering = true }) {
                 BadgedBox({ if (filter.extraCount > 0) Badge { Text("${filter.extraCount}") } }) {
-                    Icon(Icons.Outlined.Tune, if (filter.extraCount > 0) "Filters, ${filter.extraCount} on" else "Filters")
+                    Icon(Icons.Outlined.Tune, if (filter.extraCount > 0) tr("Filters, ${filter.extraCount} on", "Filtry, włączone: ${filter.extraCount}") else tr("Filters", "Filtry"))
                 }
             }
         }
         LazyRow(contentPadding = PaddingValues(horizontal = GUTTER, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            item { FilterChip(filter.favoritesOnly, { vm.filter.value = filter.copy(favoritesOnly = !filter.favoritesOnly) }, { Text("Favourites") }) }
+            item { FilterChip(filter.favoritesOnly, { vm.filter.value = filter.copy(favoritesOnly = !filter.favoritesOnly) }, { Text(tr("Favourites", "Ulubione")) }) }
             items(BODY_PARTS.keys.toList()) { part ->
                 FilterChip(filter.bodyPart == part, { vm.filter.value = filter.copy(bodyPart = if (filter.bodyPart == part) null else part) }, { Text(bodyPartLabel(part)) })
             }
@@ -166,14 +170,14 @@ private fun ExerciseList(vm: ExercisesViewModel, padding: PaddingValues, onCreat
         val shown = rows
         when {
             shown == null -> Loading()
-            shown.isEmpty() -> Empty("Nothing found", "Try fewer filters, or add the exercise yourself.") {
+            shown.isEmpty() -> Empty(tr("Nothing found", "Nic nie znaleziono"), tr("Try fewer filters, or add the exercise yourself.", "Wyłącz część filtrów albo dodaj własne ćwiczenie.")) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Button(onCreate, shape = MaterialTheme.shapes.small) { Text("Create exercise") }
-                    if (filter != ExerciseFilter()) TextButton({ vm.filter.value = ExerciseFilter() }) { Text("Clear filters") }
+                    Button(onCreate, shape = MaterialTheme.shapes.small) { Text(tr("Create exercise", "Utwórz ćwiczenie")) }
+                    if (filter != ExerciseFilter()) TextButton({ vm.filter.value = ExerciseFilter() }) { Text(tr("Clear filters", "Wyczyść filtry")) }
                 }
             }
             else -> LazyColumn(state = list, contentPadding = PaddingValues(bottom = padding.calculateBottomPadding() + 24.dp)) {
-                item(key = "count") { Hint(count(shown.size, "exercise")) }
+                item(key = "count") { Hint(count(shown.size, Noun.EXERCISE)) }
                 items(shown, key = { it.id }, contentType = { "row" }) { row(it) }
             }
         }
@@ -182,22 +186,22 @@ private fun ExerciseList(vm: ExercisesViewModel, padding: PaddingValues, onCreat
 }
 
 @Composable
-private fun FilterSheet(filter: ExerciseFilter, matches: Int, onDismiss: () -> Unit, onChange: (ExerciseFilter) -> Unit) = Sheet("Filters", onDismiss) {
-    SwitchEntry("At home", filter.homeOnly, "Only exercises you can do without a gym") { onChange(filter.copy(homeOnly = it)) }
-    SwitchEntry("Your exercises", filter.customOnly, "Only the ones you created") { onChange(filter.copy(customOnly = it)) }
+private fun FilterSheet(filter: ExerciseFilter, matches: Int, onDismiss: () -> Unit, onChange: (ExerciseFilter) -> Unit) = Sheet(tr("Filters", "Filtry"), onDismiss) {
+    SwitchEntry(tr("At home", "W domu"), filter.homeOnly, tr("Only exercises you can do without a gym", "Tylko ćwiczenia, które zrobisz bez siłowni")) { onChange(filter.copy(homeOnly = it)) }
+    SwitchEntry(tr("Your exercises", "Twoje ćwiczenia"), filter.customOnly, tr("Only the ones you created", "Tylko te, które dodajesz samodzielnie")) { onChange(filter.copy(customOnly = it)) }
     val inset = Modifier.padding(horizontal = GUTTER)
-    Section("Muscle")
+    Section(tr("Muscle", "Mięsień"))
     Chips(MUSCLES.map { it.slug }, { it == filter.muscle }, ::muscleLabel, inset) { onChange(filter.copy(muscle = it.takeIf { it != filter.muscle })) }
-    Section("Equipment")
+    Section(tr("Equipment", "Sprzęt"))
     Chips(EQUIPMENT.map { it.slug }, { it == filter.equipment }, { equipmentLabel(it).orEmpty() }, inset) { onChange(filter.copy(equipment = it.takeIf { it != filter.equipment })) }
-    Section("Level")
-    Chips(LEVELS, { it == filter.level }, String::sentenceCase, inset) { onChange(filter.copy(level = it.takeIf { it != filter.level })) }
-    Section("Movement")
-    Chips(listOf("compound", "isolation"), { it == filter.mechanic }, String::sentenceCase, inset) { onChange(filter.copy(mechanic = it.takeIf { it != filter.mechanic })) }
-    Section("Category")
-    Chips(CATEGORIES, { it == filter.category }, String::sentenceCase, inset) { onChange(filter.copy(category = it.takeIf { it != filter.category })) }
+    Section(tr("Level", "Poziom"))
+    Chips(LEVELS, { it == filter.level }, ::levelLabel, inset) { onChange(filter.copy(level = it.takeIf { it != filter.level })) }
+    Section(tr("Movement", "Ruch"))
+    Chips(listOf("compound", "isolation"), { it == filter.mechanic }, ::mechanicLabel, inset) { onChange(filter.copy(mechanic = it.takeIf { it != filter.mechanic })) }
+    Section(tr("Category", "Kategoria"))
+    Chips(CATEGORIES, { it == filter.category }, ::categoryLabel, inset) { onChange(filter.copy(category = it.takeIf { it != filter.category })) }
     Row(Modifier.fillMaxWidth().padding(GUTTER), Arrangement.spacedBy(8.dp)) {
-        OutlinedButton({ onChange(ExerciseFilter(query = filter.query, bodyPart = filter.bodyPart, favoritesOnly = filter.favoritesOnly)) }, enabled = filter.extraCount > 0, shape = MaterialTheme.shapes.small) { Text("Clear") }
-        Button(onDismiss, Modifier.weight(1f), shape = MaterialTheme.shapes.small) { Text("Show ${count(matches, "exercise")}") }
+        OutlinedButton({ onChange(ExerciseFilter(query = filter.query, bodyPart = filter.bodyPart, favoritesOnly = filter.favoritesOnly)) }, enabled = filter.extraCount > 0, shape = MaterialTheme.shapes.small) { Text(tr("Clear", "Wyczyść")) }
+        Button(onDismiss, Modifier.weight(1f), shape = MaterialTheme.shapes.small) { Text(tr("Show ${count(matches, Noun.EXERCISE)}", "Pokaż ${count(matches, Noun.EXERCISE)}")) }
     }
 }

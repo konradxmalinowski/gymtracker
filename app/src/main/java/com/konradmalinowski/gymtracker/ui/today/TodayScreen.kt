@@ -38,12 +38,15 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.konradmalinowski.gymtracker.data.repo.isDone
 import com.konradmalinowski.gymtracker.data.repo.nextDay
+import com.konradmalinowski.gymtracker.domain.Noun
 import com.konradmalinowski.gymtracker.domain.WEEKDAY_SHORT
 import com.konradmalinowski.gymtracker.domain.clockTime
+import com.konradmalinowski.gymtracker.domain.count
 import com.konradmalinowski.gymtracker.domain.long
 import com.konradmalinowski.gymtracker.domain.monday
 import com.konradmalinowski.gymtracker.domain.relative
 import com.konradmalinowski.gymtracker.domain.toLocalDate
+import com.konradmalinowski.gymtracker.domain.tr
 import com.konradmalinowski.gymtracker.ui.components.Avatar
 import com.konradmalinowski.gymtracker.ui.components.Entry
 import com.konradmalinowski.gymtracker.ui.components.GUTTER
@@ -54,7 +57,6 @@ import com.konradmalinowski.gymtracker.ui.components.Rule
 import com.konradmalinowski.gymtracker.ui.components.Section
 import com.konradmalinowski.gymtracker.ui.components.SessionEntry
 import com.konradmalinowski.gymtracker.ui.components.Sheet
-import com.konradmalinowski.gymtracker.ui.components.count
 import com.konradmalinowski.gymtracker.ui.components.plusBottom
 import com.konradmalinowski.gymtracker.ui.components.title
 import com.konradmalinowski.gymtracker.ui.goals.GoalRow
@@ -81,11 +83,11 @@ fun TodayScreen(
     }
     val ui = state
     Page(
-        title = "Today",
+        title = tr("Today", "Dzisiaj"),
         subtitle = (ui?.today ?: LocalDate.now()).long(),
         actions = {
-            IconButton(openSettings) { Icon(Icons.Outlined.Settings, "Settings") }
-            IconButton(openProfile) { Avatar(ui?.profile?.avatarFileName?.let(vm.avatar), 32.dp, "Profile") }
+            IconButton(openSettings) { Icon(Icons.Outlined.Settings, tr("Settings", "Ustawienia")) }
+            IconButton(openProfile) { Avatar(ui?.profile?.avatarFileName?.let(vm.avatar), 32.dp, tr("Profile", "Profil")) }
         },
     ) { padding ->
         if (ui == null) return@Page Loading()
@@ -95,11 +97,11 @@ fun TodayScreen(
             if (ui.goals.isNotEmpty()) {
                 item(key = "goals") {
                     val done = ui.goals.count { (goal, progress) -> goal.isDone(progress) }
-                    Section("Goals, $done of ${ui.goals.size} done") { TextButton(openGoals) { Text("All goals") } }
+                    Section(tr("Goals, $done of ${ui.goals.size} done", "Cele, zrobione $done z ${ui.goals.size}")) { TextButton(openGoals) { Text(tr("All goals", "Wszystkie cele")) } }
                 }
                 items(ui.goals, key = { it.first.id }) { (goal, progress) -> GoalRow(goal, progress, { vm.setGoal(goal.id, it) }) }
             }
-            if (ui.last != null || ui.record != null) item(key = "recent") { Section("Recently") }
+            if (ui.last != null || ui.record != null) item(key = "recent") { Section(tr("Recently", "Ostatnio")) }
             ui.last?.let { last -> item(key = "last") { SessionEntry(last, ui.today) { openSession(last.session.id) } } }
             ui.record?.let { row ->
                 item(key = "record") {
@@ -120,39 +122,39 @@ private fun StartBlock(ui: TodayUi, vm: TodayViewModel, openWorkout: (String) ->
     Column(Modifier.fillMaxWidth().padding(horizontal = GUTTER, vertical = 16.dp)) {
         when {
             ui.active != null -> {
-                Text("In progress since ${ui.active.startedAt.clockTime()}", style = label, color = quiet)
+                Text(tr("In progress since ${ui.active.startedAt.clockTime()}", "W trakcie od ${ui.active.startedAt.clockTime()}"), style = label, color = quiet)
                 Text(ui.active.title, style = MaterialTheme.typography.headlineLarge)
-                MainButton("Resume workout") { openWorkout(ui.active.id) }
+                MainButton(tr("Resume workout", "Wróć do treningu")) { openWorkout(ui.active.id) }
             }
             next != null -> {
-                Text("Next in ${ui.plan?.name}", style = label, color = quiet)
+                Text(tr("Next in ${ui.plan?.name}", "Następny w planie ${ui.plan?.name}"), style = label, color = quiet)
                 Text(next.name, style = MaterialTheme.typography.headlineLarge)
                 Text(
-                    next.exerciseNames ?: "This day has no exercises yet.", Modifier.padding(top = 4.dp),
+                    next.exerciseNames ?: tr("This day has no exercises yet.", "Ten dzień nie ma jeszcze ćwiczeń."), Modifier.padding(top = 4.dp),
                     style = label, color = quiet, maxLines = 3, overflow = TextOverflow.Ellipsis,
                 )
-                if (next.exerciseCount > 0) MainButton("Start workout") { vm.startDay(next.id, openWorkout) }
-                else MainButton("Add exercises") { openPlanDay(next.id) }
+                if (next.exerciseCount > 0) MainButton(tr("Start workout", "Zacznij trening")) { vm.startDay(next.id, openWorkout) }
+                else MainButton(tr("Add exercises", "Dodaj ćwiczenia")) { openPlanDay(next.id) }
                 FlowRow {
-                    if (ui.days.size > 1) TextButton({ choosing = true }) { Text("Another day") }
-                    TextButton({ vm.startEmpty(openWorkout) }) { Text("Empty workout") }
+                    if (ui.days.size > 1) TextButton({ choosing = true }) { Text(tr("Another day", "Inny dzień")) }
+                    TextButton({ vm.startEmpty(openWorkout) }) { Text(tr("Empty workout", "Pusty trening")) }
                 }
             }
             else -> {
-                Text("Ready to train?", style = MaterialTheme.typography.headlineLarge)
+                Text(tr("Ready to train?", "Czas na trening?"), style = MaterialTheme.typography.headlineLarge)
                 Text(
-                    if (ui.plan == null) "Start with an empty workout, or set an active plan to see the next day here." else "${ui.plan.name} has no days yet.",
+                    if (ui.plan == null) tr("Start with an empty workout, or set an active plan to see the next day here.", "Zacznij pusty trening albo ustaw aktywny plan, a zobaczysz tu następny dzień.") else tr("${ui.plan.name} has no days yet.", "${ui.plan.name} nie ma jeszcze dni."),
                     Modifier.padding(top = 4.dp), style = label, color = quiet,
                 )
-                MainButton("Start empty workout") { vm.startEmpty(openWorkout) }
-                TextButton(openPlans) { Text("Go to plans") }
+                MainButton(tr("Start empty workout", "Zacznij pusty trening")) { vm.startEmpty(openWorkout) }
+                TextButton(openPlans) { Text(tr("Go to plans", "Przejdź do planów")) }
             }
         }
     }
     if (choosing) {
-        Sheet("Choose a day", { choosing = false }) {
+        Sheet(tr("Choose a day", "Wybierz dzień"), { choosing = false }) {
             ui.days.forEach { day ->
-                Entry(day.name, supporting = day.exerciseNames ?: "No exercises", onClick = {
+                Entry(day.name, supporting = day.exerciseNames ?: tr("No exercises", "Brak ćwiczeń"), onClick = {
                     choosing = false
                     if (day.exerciseCount > 0) vm.startDay(day.id, openWorkout) else openPlanDay(day.id)
                 })
@@ -171,7 +173,7 @@ private fun MainButton(text: String, onClick: () -> Unit) =
 private fun WeekStrip(today: LocalDate, trained: Set<LocalDate>) {
     val monday = today.monday()
     val count = trained.count { it >= monday }
-    Column(Modifier.padding(horizontal = GUTTER).semantics(mergeDescendants = true) { contentDescription = "${count(count, "training day")} this week" }) {
+    Column(Modifier.padding(horizontal = GUTTER).semantics(mergeDescendants = true) { contentDescription = tr("${count(count, Noun.TRAINING_DAY)} this week", "W tym tygodniu: ${count(count, Noun.TRAINING_DAY)}") }) {
         Rule()
         Row(Modifier.padding(vertical = 12.dp).clearAndSetSemantics {}) {
             for (offset in 0L..6L) {

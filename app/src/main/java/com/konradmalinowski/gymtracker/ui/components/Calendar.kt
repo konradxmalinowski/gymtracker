@@ -33,6 +33,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.konradmalinowski.gymtracker.domain.WEEKDAY_SHORT
 import com.konradmalinowski.gymtracker.domain.monday
+import com.konradmalinowski.gymtracker.domain.tr
 import com.konradmalinowski.gymtracker.ui.theme.Numerals
 import java.time.LocalDate
 import kotlinx.coroutines.flow.first
@@ -42,12 +43,12 @@ import kotlinx.coroutines.flow.first
 fun DateBar(label: String, onPrevious: () -> Unit, onNext: () -> Unit, canGoForward: Boolean, onPick: (() -> Unit)? = null) = Row(
     Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically,
 ) {
-    IconButton(onPrevious) { Icon(Icons.AutoMirrored.Outlined.KeyboardArrowLeft, "Earlier") }
+    IconButton(onPrevious) { Icon(Icons.AutoMirrored.Outlined.KeyboardArrowLeft, tr("Earlier", "Wcześniej")) }
     Box(
-        Modifier.weight(1f).heightIn(min = 48.dp).then(if (onPick != null) Modifier.clickable(onClickLabel = "Pick a date", onClick = onPick) else Modifier),
+        Modifier.weight(1f).heightIn(min = 48.dp).then(if (onPick != null) Modifier.clickable(onClickLabel = tr("Pick a date", "Wybierz datę"), onClick = onPick) else Modifier),
         Alignment.Center,
     ) { Text(label, style = MaterialTheme.typography.titleMedium) }
-    IconButton(onNext, enabled = canGoForward) { Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, "Later") }
+    IconButton(onNext, enabled = canGoForward) { Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, tr("Later", "Później")) }
 }
 
 /** Month starting on Monday. [mark] gives the background of a day, or null for none. */
@@ -91,6 +92,6 @@ fun MonthGrid(month: LocalDate, today: LocalDate, selected: LocalDate?, describe
 }
 
 @Composable
-fun SaveAction(onClick: () -> Unit) = Button(onClick, Modifier.padding(end = 8.dp), shape = MaterialTheme.shapes.small) { Text("Save") }
+fun SaveAction(onClick: () -> Unit) = Button(onClick, Modifier.padding(end = 8.dp), shape = MaterialTheme.shapes.small) { Text(tr("Save", "Zapisz")) }
 
 fun Context.openNotificationSettings() = startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, packageName))

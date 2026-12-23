@@ -8,13 +8,16 @@ import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
+import com.konradmalinowski.gymtracker.domain.tr
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.doubleOrNull
 
-enum class ThemeMode(val key: String, val label: String) {
-    SYSTEM("system", "Follow system"),
-    LIGHT("light", "Light"),
-    DARK("dark", "Dark"),
+enum class ThemeMode(val key: String, private val en: String, private val pl: String) {
+    SYSTEM("system", "Follow system", "Jak w systemie"),
+    LIGHT("light", "Light", "Jasny"),
+    DARK("dark", "Dark", "Ciemny");
+
+    val label get() = tr(en, pl)
 }
 
 /** Keys and JSON value encoding are the ones old backups use, so settings import without translation. */

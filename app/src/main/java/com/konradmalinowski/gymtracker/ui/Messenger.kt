@@ -1,6 +1,9 @@
 package com.konradmalinowski.gymtracker.ui
 
 import android.util.Log
+import com.konradmalinowski.gymtracker.domain.tr
+import javax.inject.Inject
+import javax.inject.Singleton
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -8,8 +11,6 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
-import javax.inject.Inject
-import javax.inject.Singleton
 
 class Message(val text: String, val action: String? = null, val onAction: suspend () -> Unit = {})
 
@@ -25,10 +26,10 @@ class Messenger @Inject constructor() {
         queue.trySend(message)
     }
 
-    fun undo(text: String, restore: suspend () -> Unit) = show(Message(text, "Undo", restore))
+    fun undo(text: String, restore: suspend () -> Unit) = show(Message(text, tr("Undo", "Cofnij"), restore))
 
     /** Runs user work to the end and reports a failure instead of crashing. */
-    fun run(failure: String = "That did not work. Try again.", block: suspend () -> Unit) = scope.launch {
+    fun run(failure: String = tr("That did not work. Try again.", "Nie udało się. Spróbuj ponownie."), block: suspend () -> Unit) = scope.launch {
         try {
             block()
         } catch (e: CancellationException) {

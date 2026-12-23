@@ -45,10 +45,11 @@ enum class LengthUnit(val key: String, val label: String) {
 fun trimNumber(value: Double, decimals: Int = 2): String {
     val text = String.format(Locale.US, "%.${decimals}f", value)
     val trimmed = if ('.' in text) text.trimEnd('0').trimEnd('.') else text
-    return if (trimmed == "-0") "0" else trimmed
+    return if (trimmed == "-0") "0" else if (AppLanguage.polish) trimmed.replace('.', ',') else trimmed
 }
 
-fun groupedNumber(value: Long): String = String.format(Locale.US, "%,d", value)
+fun groupedNumber(value: Long): String =
+    String.format(Locale.US, "%,d", value).let { if (AppLanguage.polish) it.replace(',', '\u00A0') else it }
 
 fun parseDecimal(text: String): Double? =
     text.trim().replace(',', '.').toDoubleOrNull()?.takeIf { it.isFinite() && it >= 0 }
@@ -84,9 +85,10 @@ fun describeSet(v: SetValues, tracking: TrackingType, unit: WeightUnit): String 
     val weight = v.weightKg?.takeIf { it > 0 }
     val time = v.durationSeconds?.takeIf { it > 0 }?.let(::formatClock)
     return when {
-        tracking.hasDistance -> listOfNotNull(v.distanceM?.let(::formatDistance), time).joinToString(" in ")
-        time != null -> if (weight != null) "${unit.format(weight)} for $time" else time
+        tracking.hasDistance -> listOfNotNull(v.distanceM?.let(::formatDistance), time).joinToString(tr(" in ", " w "))
+        time != null -> if (weight != null) tr("${unit.format(weight)} for $time", "${unit.format(weight)} przez $time") else time
+        weight != null && tracking.isBodyweight -> "+${unit.format(weight)} × ${v.reps ?: 0}"
         weight != null -> "${unit.format(weight)} × ${v.reps ?: 0}"
-        else -> "${v.reps ?: 0} reps"
-    }.ifEmpty { "No values" }
+        else -> tr("${v.reps ?: 0} reps", "${v.reps ?: 0} powt.")
+    }.ifEmpty { tr("No values", "Brak danych") }
 }

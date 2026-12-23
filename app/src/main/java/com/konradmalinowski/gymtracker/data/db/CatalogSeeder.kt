@@ -84,6 +84,6 @@ class CatalogSeeder @Inject constructor(
 
     private companion object {
         const val VERSION_KEY = "catalog.version"
-        const val BUNDLED_VERSION = "1"
+        const val BUNDLED_VERSION = "2"
     }
 }

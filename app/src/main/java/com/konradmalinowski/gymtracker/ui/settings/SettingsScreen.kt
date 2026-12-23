@@ -29,11 +29,11 @@ import com.konradmalinowski.gymtracker.domain.WeightUnit
 import com.konradmalinowski.gymtracker.domain.formatClock
 import com.konradmalinowski.gymtracker.domain.hourMinute
 import com.konradmalinowski.gymtracker.domain.parseDecimal
+import com.konradmalinowski.gymtracker.domain.tr
 import com.konradmalinowski.gymtracker.domain.trimNumber
 import com.konradmalinowski.gymtracker.domain.weekdaysLabel
 import com.konradmalinowski.gymtracker.notifications.ReminderScheduler
 import com.konradmalinowski.gymtracker.ui.Messenger
-import com.konradmalinowski.gymtracker.ui.goals.ExactAlarmNotice
 import com.konradmalinowski.gymtracker.ui.components.Chips
 import com.konradmalinowski.gymtracker.ui.components.Entry
 import com.konradmalinowski.gymtracker.ui.components.GUTTER
@@ -49,6 +49,7 @@ import com.konradmalinowski.gymtracker.ui.components.TimeDialog
 import com.konradmalinowski.gymtracker.ui.components.WeekdayPicker
 import com.konradmalinowski.gymtracker.ui.components.decimalKeyboard
 import com.konradmalinowski.gymtracker.ui.components.plusBottom
+import com.konradmalinowski.gymtracker.ui.goals.ExactAlarmNotice
 import com.konradmalinowski.gymtracker.ui.goals.NotificationNotice
 import com.konradmalinowski.gymtracker.ui.theme.LocalSettings
 import com.konradmalinowski.gymtracker.ui.theme.Numerals
@@ -75,7 +76,7 @@ class SettingsViewModel @Inject constructor(
     fun setFormula(formula: OneRmFormula) = messenger.run {
         settings.set(SettingKeys.ONE_RM_FORMULA, formula.key)
         records.rebuildAll()
-        messenger.show("Records recalculated")
+        messenger.show(tr("Records recalculated", "Rekordy przeliczone"))
     }
 
     fun setReminder(enabled: Boolean, days: Int, time: String) = messenger.run {
@@ -106,70 +107,70 @@ fun SettingsScreen(vm: SettingsViewModel, onBack: () -> Unit, openBackup: () -> 
     fun step(key: String, kg: Double, direction: Int, size: Double, range: ClosedFloatingPointRange<Double>) =
         vm.set(key, unit.toKg((Math.round(unit.fromKg(kg) / size) + direction) * size).coerceIn(range))
 
-    Page("Settings", onBack) { padding ->
+    Page(tr("Settings", "Ustawienia"), onBack) { padding ->
         Column(Modifier.verticalScroll(rememberScrollState()).padding(padding.plusBottom())) {
-            Section("Appearance")
+            Section(tr("Appearance", "Wygląd"))
             Segments(ThemeMode.entries, settings.theme, { it.label }, inset) { vm.set(SettingKeys.THEME, it.key) }
-            SwitchEntry("Vibrate on touch", settings.haptics, "A short tick when you complete a set") { vm.set(SettingKeys.HAPTICS, it) }
+            SwitchEntry(tr("Vibrate on touch", "Wibracja przy dotyku"), settings.haptics, tr("A short tick when you complete a set", "Krótki impuls po zaliczeniu serii")) { vm.set(SettingKeys.HAPTICS, it) }
 
-            Section("Units")
-            Choice("Weight") { Segments(WeightUnit.entries, unit, { it.label }) { vm.set(SettingKeys.WEIGHT_UNIT, it.key) } }
-            Choice("Body measurements") { Segments(LengthUnit.entries, settings.lengthUnit, { it.label }) { vm.set(SettingKeys.LENGTH_UNIT, it.key) } }
+            Section(tr("Units", "Jednostki"))
+            Choice(tr("Weight", "Ciężar")) { Segments(WeightUnit.entries, unit, { it.label }) { vm.set(SettingKeys.WEIGHT_UNIT, it.key) } }
+            Choice(tr("Body measurements", "Pomiary ciała")) { Segments(LengthUnit.entries, settings.lengthUnit, { it.label }) { vm.set(SettingKeys.LENGTH_UNIT, it.key) } }
 
-            Section("Rest timer")
-            SwitchEntry("Start after each set", settings.timerAutoStart) { vm.set(SettingKeys.TIMER_AUTO_START, it) }
-            Entry("Default rest", supporting = "Used when an exercise has no time of its own", onClick = { dialog = "rest" }, trailing = { Text(formatClock(settings.defaultRestSeconds), style = Numerals.body) })
-            SwitchEntry("Notification", settings.timerNotification, "Countdown on the lock screen and an alert when rest is over") { vm.set(SettingKeys.TIMER_NOTIFICATION, it) }
-            SwitchEntry("Sound", settings.timerSound, enabled = settings.timerNotification) { vm.set(SettingKeys.TIMER_SOUND, it) }
-            SwitchEntry("Vibration", settings.timerVibration) { vm.set(SettingKeys.TIMER_VIBRATION, it) }
-            ExactAlarmNotice("Without this, Android may announce the end of rest late when the screen is off")
+            Section(tr("Rest timer", "Licznik przerwy"))
+            SwitchEntry(tr("Start after each set", "Start po każdej serii"), settings.timerAutoStart) { vm.set(SettingKeys.TIMER_AUTO_START, it) }
+            Entry(tr("Default rest", "Domyślna przerwa"), supporting = tr("Used when an exercise has no time of its own", "Gdy ćwiczenie nie ma własnego czasu"), onClick = { dialog = "rest" }, trailing = { Text(formatClock(settings.defaultRestSeconds), style = Numerals.body) })
+            SwitchEntry(tr("Notification", "Powiadomienie"), settings.timerNotification, tr("Countdown on the lock screen and an alert when rest is over", "Odliczanie na ekranie blokady i sygnał na koniec przerwy")) { vm.set(SettingKeys.TIMER_NOTIFICATION, it) }
+            SwitchEntry(tr("Sound", "Dźwięk"), settings.timerSound, enabled = settings.timerNotification) { vm.set(SettingKeys.TIMER_SOUND, it) }
+            SwitchEntry(tr("Vibration", "Wibracja"), settings.timerVibration) { vm.set(SettingKeys.TIMER_VIBRATION, it) }
+            ExactAlarmNotice(tr("Without this, Android may announce the end of rest late when the screen is off", "Bez tego Android może zgłosić koniec przerwy z opóźnieniem, gdy ekran jest wyłączony"))
 
-            Section("Workout")
-            StepperEntry("Ask about a forgotten workout", "${settings.staleAfterHours} h", "After it has been open this long") { vm.set(SettingKeys.STALE_HOURS, (settings.staleAfterHours + it).coerceIn(1, 72)) }
-            SwitchEntry("Confirm before discarding", settings.confirmDiscard) { vm.set(SettingKeys.CONFIRM_DISCARD, it) }
-            SwitchEntry("Estimated calories", settings.showCalories, "Rough guess from workout length and body weight") { vm.set(SettingKeys.SHOW_CALORIES, it) }
+            Section(tr("Workout", "Trening"))
+            StepperEntry(tr("Ask about a forgotten workout", "Pytaj o zapomniany trening"), "${settings.staleAfterHours} h", tr("After it has been open this long", "Gdy jest otwarty tak długo")) { vm.set(SettingKeys.STALE_HOURS, (settings.staleAfterHours + it).coerceIn(1, 72)) }
+            SwitchEntry(tr("Confirm before discarding", "Potwierdzaj odrzucenie"), settings.confirmDiscard) { vm.set(SettingKeys.CONFIRM_DISCARD, it) }
+            SwitchEntry(tr("Estimated calories", "Szacowane kalorie"), settings.showCalories, tr("Rough guess from workout length and body weight", "Przybliżenie z czasu treningu i masy ciała")) { vm.set(SettingKeys.SHOW_CALORIES, it) }
 
-            Section("Progression")
-            Hint("Added to the suggested weight once every set reached the top of its rep range.")
-            StepperEntry("Upper body", unit.format(settings.upperIncrementKg)) { step(SettingKeys.UPPER_INCREMENT, settings.upperIncrementKg, it, .5, .2..50.0) }
-            StepperEntry("Lower body", unit.format(settings.lowerIncrementKg)) { step(SettingKeys.LOWER_INCREMENT, settings.lowerIncrementKg, it, .5, .2..50.0) }
-            Choice("1RM formula") { Segments(OneRmFormula.entries, settings.oneRmFormula, { it.label }) { if (it != settings.oneRmFormula) vm.setFormula(it) } }
+            Section(tr("Progression", "Progresja"))
+            Hint(tr("Added to the suggested weight once every set reached the top of its rep range.", "Tyle doda podpowiedź, gdy każda seria dojdzie do górnej granicy powtórzeń."))
+            StepperEntry(tr("Upper body", "Góra ciała"), unit.format(settings.upperIncrementKg)) { step(SettingKeys.UPPER_INCREMENT, settings.upperIncrementKg, it, .5, .2..50.0) }
+            StepperEntry(tr("Lower body", "Dół ciała"), unit.format(settings.lowerIncrementKg)) { step(SettingKeys.LOWER_INCREMENT, settings.lowerIncrementKg, it, .5, .2..50.0) }
+            Choice(tr("1RM formula", "Wzór na 1RM")) { Segments(OneRmFormula.entries, settings.oneRmFormula, { it.label }) { if (it != settings.oneRmFormula) vm.setFormula(it) } }
 
-            Section("Plate calculator")
+            Section(tr("Plate calculator", "Kalkulator talerzy"))
             val barStep = if (unit == WeightUnit.KG) 1.0 else 5.0
-            StepperEntry("Barbell", unit.format(settings.barWeightKg)) { step(SettingKeys.BAR_WEIGHT, settings.barWeightKg, it, barStep, 0.0..100.0) }
-            StepperEntry("EZ bar", unit.format(settings.ezBarWeightKg)) { step(SettingKeys.EZ_BAR_WEIGHT, settings.ezBarWeightKg, it, barStep, 0.0..100.0) }
-            Text("Plates your gym has", inset.padding(top = 8.dp), style = MaterialTheme.typography.bodyLarge)
+            StepperEntry(tr("Barbell", "Sztanga"), unit.format(settings.barWeightKg)) { step(SettingKeys.BAR_WEIGHT, settings.barWeightKg, it, barStep, 0.0..100.0) }
+            StepperEntry(tr("EZ bar", "Sztanga łamana"), unit.format(settings.ezBarWeightKg)) { step(SettingKeys.EZ_BAR_WEIGHT, settings.ezBarWeightKg, it, barStep, 0.0..100.0) }
+            Text(tr("Plates your gym has", "Talerze na Twojej siłowni"), inset.padding(top = 8.dp), style = MaterialTheme.typography.bodyLarge)
             val standard = if (unit == WeightUnit.KG) KG_PLATES else LB_PLATES.map(unit::toKg)
             Chips((standard + settings.platesKg).distinctBy { trimNumber(it, 3) }.sortedDescending(), { plate -> settings.platesKg.any { abs(it - plate) < .001 } }, { unit.format(it) }, inset) { plate ->
                 val without = settings.platesKg.filter { abs(it - plate) >= .001 }
                 vm.setPlates(if (without.size < settings.platesKg.size) without else without + plate)
             }
-            TextButton({ dialog = "plate" }, Modifier.padding(horizontal = 4.dp)) { Text("Add another plate") }
+            TextButton({ dialog = "plate" }, Modifier.padding(horizontal = 4.dp)) { Text(tr("Add another plate", "Dodaj inny talerz")) }
 
-            Section("Training reminder")
-            SwitchEntry("Remind me to train", settings.reminderEnabled, if (settings.reminderEnabled) "${settings.reminderDays.weekdaysLabel()}, ${settings.reminderTime}" else null) {
+            Section(tr("Training reminder", "Przypomnienie o treningu"))
+            SwitchEntry(tr("Remind me to train", "Przypominaj mi o treningu"), settings.reminderEnabled, if (settings.reminderEnabled) "${settings.reminderDays.weekdaysLabel()}, ${settings.reminderTime}" else null) {
                 vm.setReminder(it, settings.reminderDays.takeIf { days -> days != 0 } ?: MON_WED_FRI, settings.reminderTime)
             }
             if (settings.reminderEnabled) {
                 NotificationNotice()
                 WeekdayPicker(settings.reminderDays, inset) { if (it != 0) vm.setReminder(true, it, settings.reminderTime) }
-                Entry("Time", onClick = { dialog = "time" }, trailing = { Text(settings.reminderTime, style = Numerals.body) })
+                Entry(tr("Time", "Czas"), onClick = { dialog = "time" }, trailing = { Text(settings.reminderTime, style = Numerals.body) })
             }
 
-            Section("Data")
-            Entry("Backup and import", supporting = "Export to JSON or CSV, move to another phone", onClick = openBackup)
-            Section("About")
+            Section(tr("Data", "Dane"))
+            Entry(tr("Backup and import", "Kopia i import"), supporting = tr("Export to JSON or CSV, move to another phone", "Kopie, eksport i przenoszenie na inny telefon"), onClick = openBackup)
+            Section(tr("About", "O aplikacji"))
             val version = remember { context.packageManager.getPackageInfo(context.packageName, 0).versionName }
-            Entry("GymTracker $version", supporting = "Works offline. No account, ads or tracking.")
+            Entry("GymTracker $version", supporting = tr("Works offline. No account, ads or tracking.", "Działa bez internetu. Bez konta, reklam i śledzenia."))
         }
     }
     when (dialog) {
         "rest" -> RestDialog(settings.defaultRestSeconds, { dialog = null }, clearLabel = null) { it?.let { seconds -> vm.set(SettingKeys.DEFAULT_REST, seconds) } }
         "time" -> TimeDialog(LocalTime.parse(settings.reminderTime), { dialog = null }) { vm.setReminder(true, settings.reminderDays, it.format(hourMinute)) }
         "plate" -> TextDialog(
-            "Add a plate", "Weight in ${unit.label}", "", { dialog = null }, confirm = "Add", keyboard = decimalKeyboard,
-            validate = { text -> if (parseDecimal(text)?.let { it > 0 && it <= 100 } == true) null else "Enter a weight up to 100 ${unit.label}" },
+            tr("Add a plate", "Dodaj talerz"), tr("Weight in ${unit.label}", "Ciężar w ${unit.label}"), "", { dialog = null }, confirm = tr("Add", "Dodaj"), keyboard = decimalKeyboard,
+            validate = { text -> if (parseDecimal(text)?.let { it > 0 && it <= 100 } == true) null else tr("Enter a weight up to 100 ${unit.label}", "Podaj ciężar do 100 ${unit.label}") },
         ) { text -> vm.setPlates((settings.platesKg + unit.toKg(parseDecimal(text)!!)).distinct()) }
     }
 }

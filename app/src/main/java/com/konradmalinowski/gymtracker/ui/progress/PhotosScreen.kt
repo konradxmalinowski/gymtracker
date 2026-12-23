@@ -62,10 +62,13 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
 import com.konradmalinowski.gymtracker.data.db.PhotoEntity
 import com.konradmalinowski.gymtracker.domain.Metric
+import com.konradmalinowski.gymtracker.domain.Noun
 import com.konradmalinowski.gymtracker.domain.POSES
-import com.konradmalinowski.gymtracker.domain.monthYear
+import com.konradmalinowski.gymtracker.domain.count
+import com.konradmalinowski.gymtracker.domain.monthAndYear
 import com.konradmalinowski.gymtracker.domain.relative
 import com.konradmalinowski.gymtracker.domain.short
+import com.konradmalinowski.gymtracker.domain.tr
 import com.konradmalinowski.gymtracker.ui.components.Chips
 import com.konradmalinowski.gymtracker.ui.components.DateDialog
 import com.konradmalinowski.gymtracker.ui.components.Empty
@@ -77,7 +80,6 @@ import com.konradmalinowski.gymtracker.ui.components.MenuAction
 import com.konradmalinowski.gymtracker.ui.components.OverflowMenu
 import com.konradmalinowski.gymtracker.ui.components.Page
 import com.konradmalinowski.gymtracker.ui.components.Sheet
-import com.konradmalinowski.gymtracker.ui.components.count
 import com.konradmalinowski.gymtracker.ui.theme.LocalSettings
 import java.time.LocalDate
 import java.time.temporal.ChronoUnit
@@ -91,10 +93,10 @@ private fun Context.sharePhotos(uris: List<Uri>) {
     val send = Intent(Intent.ACTION_SEND_MULTIPLE).setType("image/jpeg").putParcelableArrayListExtra(Intent.EXTRA_STREAM, ArrayList(uris))
         .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
     send.clipData = ClipData.newRawUri(null, uris.first()).apply { uris.drop(1).forEach { addItem(ClipData.Item(it)) } }
-    startActivity(Intent.createChooser(send, if (uris.size == 1) "Share photo" else "Share photos"))
+    startActivity(Intent.createChooser(send, if (uris.size == 1) tr("Share photo", "Udostępnij zdjęcie") else tr("Share photos", "Udostępnij zdjęcia")))
 }
 
-private fun PhotoEntity.poseLabel() = POSES[pose] ?: "Other"
+private fun PhotoEntity.poseLabel() = POSES[pose] ?: tr("Other", "Inna")
 
 @Composable
 fun PhotosScreen(vm: PhotosViewModel, onBack: () -> Unit, openPhoto: (String) -> Unit, onCompare: (String, String) -> Unit) {
@@ -110,23 +112,23 @@ fun PhotosScreen(vm: PhotosViewModel, onBack: () -> Unit, openPhoto: (String) ->
     }
     BackHandler(comparing) { stop() }
     Page(
-        if (comparing) (if (first == null) "Pick the first photo" else "Pick the second photo") else "Progress photos",
+        if (comparing) (if (first == null) tr("Pick the first photo", "Wybierz pierwsze zdjęcie") else tr("Pick the second photo", "Wybierz drugie zdjęcie")) else tr("Progress photos", "Zdjęcia postępów"),
         { if (comparing) stop() else onBack() }, maxWidth = 1100.dp,
         actions = {
-            if (comparing) TextButton({ stop() }) { Text("Cancel") }
+            if (comparing) TextButton({ stop() }) { Text(tr("Cancel", "Anuluj")) }
             else {
-                if ((state?.photos?.size ?: 0) > 1) TextButton({ comparing = true }) { Text("Compare") }
-                IconButton({ adding = true }) { Icon(Icons.Outlined.AddAPhoto, "Add photo") }
+                if ((state?.photos?.size ?: 0) > 1) TextButton({ comparing = true }) { Text(tr("Compare", "Porównaj")) }
+                IconButton({ adding = true }) { Icon(Icons.Outlined.AddAPhoto, tr("Add photo", "Dodaj zdjęcie")) }
                 state?.photos?.takeIf { it.isNotEmpty() }?.let { all ->
-                    OverflowMenu(listOf(MenuAction("Share all photos") { context.sharePhotos(all.map { vm.shareable(it.fileName) }) }))
+                    OverflowMenu(listOf(MenuAction(tr("Share all photos", "Udostępnij wszystkie zdjęcia")) { context.sharePhotos(all.map { vm.shareable(it.fileName) }) }))
                 }
             }
         },
     ) { padding ->
         val photos = state?.photos ?: return@Page Loading()
         if (photos.isEmpty()) {
-            return@Page Empty("No photos yet", "Same place, same light, every few weeks. Photos stay in the app and do not show up in your gallery.", Modifier.padding(padding)) {
-                Button({ adding = true }, shape = MaterialTheme.shapes.small) { Text("Add a photo") }
+            return@Page Empty(tr("No photos yet", "Nie masz jeszcze zdjęć"), tr("Same place, same light, every few weeks. Photos stay in the app and do not show up in your gallery.", "To samo miejsce, to samo światło, co kilka tygodni. Zdjęcia zostają w aplikacji i nie pojawiają się w galerii."), Modifier.padding(padding)) {
+                Button({ adding = true }, shape = MaterialTheme.shapes.small) { Text(tr("Add a photo", "Dodaj zdjęcie")) }
             }
         }
         val present = photos.map { it.pose }.distinct()
@@ -142,7 +144,7 @@ fun PhotosScreen(vm: PhotosViewModel, onBack: () -> Unit, openPhoto: (String) ->
             }
             shown.groupBy { it.date().withDayOfMonth(1) }.forEach { (month, group) ->
                 item(key = "month-$month", span = { GridItemSpan(maxLineSpan) }) {
-                    Text(month.format(monthYear), Modifier.padding(top = 16.dp, bottom = 8.dp).semantics { heading() }, style = MaterialTheme.typography.titleMedium)
+                    Text(month.monthAndYear(), Modifier.padding(top = 16.dp, bottom = 8.dp).semantics { heading() }, style = MaterialTheme.typography.titleMedium)
                 }
                 items(group, key = { it.id }) { photo ->
                     val picked = photo.id == first
@@ -190,21 +192,21 @@ private fun AddPhotoSheet(vm: PhotosViewModel, onDismiss: () -> Unit) {
         }
     }
     val hasCamera = LocalContext.current.packageManager.hasSystemFeature(PackageManager.FEATURE_CAMERA_ANY)
-    Sheet("Add photo", onDismiss) {
+    Sheet(tr("Add photo", "Dodaj zdjęcie"), onDismiss) {
         Chips(POSES.keys.toList(), { it == pose }, { POSES.getValue(it) }, Modifier.padding(horizontal = GUTTER)) { pose = it }
-        Entry("Date", onClick = { picking = true }, trailing = { Text(date.relative(), style = MaterialTheme.typography.bodyLarge) })
+        Entry(tr("Date", "Data"), onClick = { picking = true }, trailing = { Text(date.relative(), style = MaterialTheme.typography.bodyLarge) })
         Column(Modifier.padding(horizontal = GUTTER, vertical = 8.dp), Arrangement.spacedBy(8.dp)) {
             if (hasCamera) {
                 Button({
                     val uri = vm.cameraTarget()
                     target = uri
                     runCatching { camera.launch(uri) }
-                }, Modifier.fillMaxWidth().heightIn(min = 48.dp), shape = MaterialTheme.shapes.small) { Text("Take a photo") }
+                }, Modifier.fillMaxWidth().heightIn(min = 48.dp), shape = MaterialTheme.shapes.small) { Text(tr("Take a photo", "Zrób zdjęcie")) }
             }
             OutlinedButton(
                 { gallery.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
                 Modifier.fillMaxWidth().heightIn(min = 48.dp), shape = MaterialTheme.shapes.small,
-            ) { Text("Choose from gallery") }
+            ) { Text(tr("Choose from gallery", "Wybierz z galerii")) }
         }
     }
     if (picking) DateDialog(date, { picking = false }) { date = it }
@@ -212,8 +214,8 @@ private fun AddPhotoSheet(vm: PhotosViewModel, onDismiss: () -> Unit) {
 
 @Composable
 fun PhotoScreen(vm: PhotosViewModel, photoId: String, onBack: () -> Unit) {
-    val ui = vm.ui.collectAsStateWithLifecycle().value ?: return Page("Photo", onBack) { Loading() }
-    val photo = ui.photos.firstOrNull { it.id == photoId } ?: return Page("Photo", onBack) { Empty("Photo not found", "It may have been deleted.") }
+    val ui = vm.ui.collectAsStateWithLifecycle().value ?: return Page(tr("Photo", "Zdjęcie"), onBack) { Loading() }
+    val photo = ui.photos.firstOrNull { it.id == photoId } ?: return Page(tr("Photo", "Zdjęcie"), onBack) { Empty(tr("Photo not found", "Nie znaleziono zdjęcia"), tr("It may have been deleted.", "Mogło zostać usunięte.")) }
     val settings = LocalSettings.current
     val context = LocalContext.current
     var editing by rememberSaveable { mutableStateOf(false) }
@@ -223,9 +225,9 @@ fun PhotoScreen(vm: PhotosViewModel, photoId: String, onBack: () -> Unit) {
         photo.poseLabel(), onBack, maxWidth = 1100.dp,
         subtitle = listOfNotNull(photo.date().short(), ui.weightNear(photo.date())?.let(settings.weightUnit::format)).joinToString(", "),
         actions = {
-            IconButton({ context.sharePhotos(listOf(vm.shareable(photo.fileName))) }) { Icon(Icons.Outlined.Share, "Share photo") }
-            IconButton({ editing = true }) { Icon(Icons.Outlined.Edit, "Edit details") }
-            IconButton({ vm.delete(photo.id, onBack) }) { Icon(Icons.Outlined.Delete, "Delete photo") }
+            IconButton({ context.sharePhotos(listOf(vm.shareable(photo.fileName))) }) { Icon(Icons.Outlined.Share, tr("Share photo", "Udostępnij zdjęcie")) }
+            IconButton({ editing = true }) { Icon(Icons.Outlined.Edit, tr("Edit details", "Edytuj szczegóły")) }
+            IconButton({ vm.delete(photo.id, onBack) }) { Icon(Icons.Outlined.Delete, tr("Delete photo", "Usuń zdjęcie")) }
         },
     ) { padding ->
         Column(Modifier.padding(padding)) {
@@ -234,7 +236,7 @@ fun PhotoScreen(vm: PhotosViewModel, photoId: String, onBack: () -> Unit) {
                 offset = if (scale == 1f) Offset.Zero else offset + pan * scale
             }
             AsyncImage(
-                vm.file(photo.fileName), "${photo.poseLabel()} photo, ${photo.date().short()}",
+                vm.file(photo.fileName), tr("${photo.poseLabel()} photo, ${photo.date().short()}", "Zdjęcie: ${photo.poseLabel().lowercase()}, ${photo.date().short()}"),
                 Modifier.weight(1f).fillMaxWidth().clipToBounds()
                     .pointerInput(Unit) {
                         detectTapGestures(onDoubleTap = {
@@ -265,36 +267,36 @@ private fun EditPhotoSheet(photo: PhotoEntity, onDismiss: () -> Unit, onSave: (S
     var date by rememberSaveable { mutableStateOf(photo.date()) }
     var note by rememberSaveable { mutableStateOf(photo.note.orEmpty()) }
     var picking by rememberSaveable { mutableStateOf(false) }
-    Sheet("Edit details", onDismiss) {
+    Sheet(tr("Edit details", "Edytuj szczegóły"), onDismiss) {
         Chips(POSES.keys.toList(), { it == pose }, { POSES.getValue(it) }, Modifier.padding(horizontal = GUTTER)) { pose = it }
-        Entry("Date", onClick = { picking = true }, trailing = { Text(date.relative(), style = MaterialTheme.typography.bodyLarge) })
-        Field(note, { note = it }, "Note (optional)", Modifier.padding(horizontal = GUTTER, vertical = 4.dp))
+        Entry(tr("Date", "Data"), onClick = { picking = true }, trailing = { Text(date.relative(), style = MaterialTheme.typography.bodyLarge) })
+        Field(note, { note = it }, tr("Note (optional)", "Notatka (opcjonalnie)"), Modifier.padding(horizontal = GUTTER, vertical = 4.dp))
         Button({
             onSave(pose, date, note)
             onDismiss()
-        }, Modifier.fillMaxWidth().padding(horizontal = GUTTER, vertical = 8.dp).heightIn(min = 48.dp), shape = MaterialTheme.shapes.small) { Text("Save") }
+        }, Modifier.fillMaxWidth().padding(horizontal = GUTTER, vertical = 8.dp).heightIn(min = 48.dp), shape = MaterialTheme.shapes.small) { Text(tr("Save", "Zapisz")) }
     }
     if (picking) DateDialog(date, { picking = false }) { date = it }
 }
 
 @Composable
 fun CompareScreen(vm: PhotosViewModel, firstId: String, secondId: String, onBack: () -> Unit) {
-    val ui = vm.ui.collectAsStateWithLifecycle().value ?: return Page("Compare", onBack) { Loading() }
+    val ui = vm.ui.collectAsStateWithLifecycle().value ?: return Page(tr("Compare", "Porównaj"), onBack) { Loading() }
     val pair = listOfNotNull(ui.photos.firstOrNull { it.id == firstId }, ui.photos.firstOrNull { it.id == secondId }).sortedBy { it.takenAt }
-    if (pair.size < 2) return Page("Compare", onBack) { Empty("Photo not found", "One of the two photos was deleted.") }
+    if (pair.size < 2) return Page(tr("Compare", "Porównaj"), onBack) { Empty(tr("Photo not found", "Nie znaleziono zdjęcia"), tr("One of the two photos was deleted.", "Jedno z tych zdjęć zostało usunięte.")) }
     val unit = LocalSettings.current.weightUnit
     val weights = pair.map { ui.weightNear(it.date()) }
     val days = ChronoUnit.DAYS.between(pair[0].date(), pair[1].date()).toInt()
     val before = weights[0]
     val after = weights[1]
     val difference = if (before != null && after != null) Metric.BODY_WEIGHT.change(after - before, unit, LocalSettings.current.lengthUnit) else null
-    Page("Compare", onBack, subtitle = listOfNotNull(if (days == 0) "Same day" else "${count(days, "day")} apart", difference).joinToString(", "), maxWidth = 1100.dp) { padding ->
+    Page(tr("Compare", "Porównaj"), onBack, subtitle = listOfNotNull(if (days == 0) tr("Same day", "Ten sam dzień") else tr("${count(days, Noun.DAY)} apart", "Odstęp: ${count(days, Noun.DAY)}"), difference).joinToString(", "), maxWidth = 1100.dp) { padding ->
         Row(Modifier.padding(padding).padding(horizontal = 4.dp).fillMaxSize(), Arrangement.spacedBy(4.dp)) {
             pair.forEachIndexed { i, photo ->
                 Column(Modifier.weight(1f)) {
-                    AsyncImage(vm.file(photo.fileName), "${photo.poseLabel()} photo, ${photo.date().short()}", Modifier.weight(1f).fillMaxWidth(), contentScale = ContentScale.Fit)
+                    AsyncImage(vm.file(photo.fileName), tr("${photo.poseLabel()} photo, ${photo.date().short()}", "Zdjęcie: ${photo.poseLabel().lowercase()}, ${photo.date().short()}"), Modifier.weight(1f).fillMaxWidth(), contentScale = ContentScale.Fit)
                     Text(photo.date().short(), Modifier.padding(start = 12.dp, top = 8.dp), style = MaterialTheme.typography.titleMedium)
-                    Text(weights[i]?.let(unit::format) ?: "No weight logged", Modifier.padding(start = 12.dp, bottom = 12.dp), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(weights[i]?.let(unit::format) ?: tr("No weight logged", "Brak zapisanej masy"), Modifier.padding(start = 12.dp, bottom = 12.dp), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
         }

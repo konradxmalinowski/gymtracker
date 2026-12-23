@@ -68,6 +68,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import com.konradmalinowski.gymtracker.data.repo.imageUri
+import com.konradmalinowski.gymtracker.domain.tr
 import com.konradmalinowski.gymtracker.ui.theme.Numerals
 import kotlinx.coroutines.delay
 
@@ -102,7 +103,7 @@ fun Page(
                     }
                 },
                 navigationIcon = {
-                    if (onBack != null) IconButton(onBack) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, "Back") }
+                    if (onBack != null) IconButton(onBack) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, tr("Back", "Wstecz")) }
                 },
                 actions = actions,
                 scrollBehavior = scroll,
@@ -230,7 +231,7 @@ fun ExerciseThumb(images: String, size: Dp = 48.dp) {
 class MenuAction(val label: String, val destructive: Boolean = false, val onClick: () -> Unit)
 
 @Composable
-fun OverflowMenu(actions: List<MenuAction>, description: String = "More options") {
+fun OverflowMenu(actions: List<MenuAction>, description: String = tr("More options", "Więcej opcji")) {
     var open by remember { mutableStateOf(false) }
     Box {
         IconButton({ open = true }) { Icon(Icons.Outlined.MoreVert, description) }
@@ -249,7 +250,7 @@ fun OverflowMenu(actions: List<MenuAction>, description: String = "More options"
 }
 
 @Composable
-fun Confirm(title: String, body: String, confirm: String, onDismiss: () -> Unit, dismiss: String = "Cancel", destructive: Boolean = true, onConfirm: () -> Unit) =
+fun Confirm(title: String, body: String, confirm: String, onDismiss: () -> Unit, dismiss: String = tr("Cancel", "Anuluj"), destructive: Boolean = true, onConfirm: () -> Unit) =
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(title) },

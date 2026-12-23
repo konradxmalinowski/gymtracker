@@ -12,6 +12,7 @@ import android.os.Build
 import androidx.core.content.ContextCompat
 import androidx.core.content.getSystemService
 import com.konradmalinowski.gymtracker.MainActivity
+import com.konradmalinowski.gymtracker.domain.tr
 
 object Channels {
     const val TIMER_RUNNING = "rest-timer-running"
@@ -28,11 +29,11 @@ object Channels {
         }
         manager.createNotificationChannels(
             listOf(
-                channel(TIMER_RUNNING, "Rest timer, counting down", NotificationManager.IMPORTANCE_LOW),
-                channel(TIMER_DONE, "Rest is over", NotificationManager.IMPORTANCE_HIGH),
-                channel(TIMER_DONE_SILENT, "Rest is over, no sound", NotificationManager.IMPORTANCE_HIGH, silent = true),
-                channel(GOALS, "Goal reminders", NotificationManager.IMPORTANCE_DEFAULT),
-                channel(TRAINING, "Training reminders", NotificationManager.IMPORTANCE_DEFAULT),
+                channel(TIMER_RUNNING, tr("Rest timer, counting down", "Odliczanie przerwy"), NotificationManager.IMPORTANCE_LOW),
+                channel(TIMER_DONE, tr("Rest is over", "Koniec przerwy"), NotificationManager.IMPORTANCE_HIGH),
+                channel(TIMER_DONE_SILENT, tr("Rest is over, no sound", "Koniec przerwy, bez dźwięku"), NotificationManager.IMPORTANCE_HIGH, silent = true),
+                channel(GOALS, tr("Goal reminders", "Przypomnienia o celach"), NotificationManager.IMPORTANCE_DEFAULT),
+                channel(TRAINING, tr("Training reminders", "Przypomnienia o treningu"), NotificationManager.IMPORTANCE_DEFAULT),
             ),
         )
     }

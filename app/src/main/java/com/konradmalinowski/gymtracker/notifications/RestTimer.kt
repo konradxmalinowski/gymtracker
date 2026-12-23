@@ -17,14 +17,15 @@ import com.konradmalinowski.gymtracker.R
 import com.konradmalinowski.gymtracker.data.repo.WorkoutRepository
 import com.konradmalinowski.gymtracker.data.settings.SettingsRepository
 import com.konradmalinowski.gymtracker.domain.formatClock
+import com.konradmalinowski.gymtracker.domain.tr
 import dagger.hilt.android.AndroidEntryPoint
 import dagger.hilt.android.qualifiers.ApplicationContext
+import javax.inject.Inject
+import javax.inject.Singleton
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
-import javax.inject.Inject
-import javax.inject.Singleton
 
 private const val RUNNING_ID = 1
 private const val DONE_ID = 2
@@ -66,8 +67,8 @@ class RestTimer @Inject constructor(
             RUNNING_ID,
             NotificationCompat.Builder(context, Channels.TIMER_RUNNING)
                 .setSmallIcon(R.drawable.ic_notification)
-                .setContentTitle("Resting")
-                .setContentText("${formatClock(total)} rest")
+                .setContentTitle(tr("Resting", "Przerwa"))
+                .setContentText(tr("${formatClock(total)} rest", "Przerwa ${formatClock(total)}"))
                 .setUsesChronometer(true)
                 .setChronometerCountDown(true)
                 .setWhen(deadline)
@@ -76,8 +77,8 @@ class RestTimer @Inject constructor(
                 .setCategory(NotificationCompat.CATEGORY_STOPWATCH)
                 .setTimeoutAfter(deadline - System.currentTimeMillis())
                 .setContentIntent(context.openAppIntent(OPEN_WORKOUT))
-                .addAction(0, "Add 30 s", action(RestTimerReceiver.ADD, sessionId))
-                .addAction(0, "Skip", action(RestTimerReceiver.SKIP, sessionId))
+                .addAction(0, tr("Add 30 s", "Dodaj 30 s"), action(RestTimerReceiver.ADD, sessionId))
+                .addAction(0, tr("Skip", "Pomiń"), action(RestTimerReceiver.SKIP, sessionId))
                 .build(),
         )
     }
@@ -96,8 +97,8 @@ class RestTimer @Inject constructor(
                 DONE_ID,
                 NotificationCompat.Builder(context, if (options.timerSound) Channels.TIMER_DONE else Channels.TIMER_DONE_SILENT)
                     .setSmallIcon(R.drawable.ic_notification)
-                    .setContentTitle("Rest is over")
-                    .setContentText("Time for the next set.")
+                    .setContentTitle(tr("Rest is over", "Koniec przerwy"))
+                    .setContentText(tr("Time for the next set.", "Czas na następną serię."))
                     .setCategory(NotificationCompat.CATEGORY_ALARM)
                     .setAutoCancel(true)
                     .setTimeoutAfter(60_000)

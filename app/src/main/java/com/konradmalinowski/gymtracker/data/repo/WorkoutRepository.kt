@@ -15,10 +15,8 @@ import com.konradmalinowski.gymtracker.domain.SetType
 import com.konradmalinowski.gymtracker.domain.SetValues
 import com.konradmalinowski.gymtracker.domain.newId
 import com.konradmalinowski.gymtracker.domain.toLocalDate
+import com.konradmalinowski.gymtracker.domain.tr
 import com.konradmalinowski.gymtracker.domain.volumeOf
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.map
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.ZoneId
@@ -26,6 +24,9 @@ import javax.inject.Inject
 import javax.inject.Singleton
 import kotlin.math.max
 import kotlin.math.roundToInt
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.map
 
 data class LoggedExercise(
     val entry: SessionExerciseEntity,
@@ -113,7 +114,7 @@ class WorkoutRepository @Inject constructor(
 
     /** Returns the running workout when there is one: only a single workout can be in progress. */
     suspend fun startEmpty(): String = db.withTransaction {
-        dao.active()?.id ?: newSession("Quick start").also { dao.insertSession(it) }.id
+        dao.active()?.id ?: newSession(tr("Quick start", "Szybki start")).also { dao.insertSession(it) }.id
     }
 
     suspend fun startFromPlanDay(planDayId: String): String = db.withTransaction {

@@ -47,46 +47,51 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
+import com.konradmalinowski.gymtracker.domain.tr
 import com.konradmalinowski.gymtracker.ui.components.GUTTER
 
+data class GoalIcon(private val en: String, private val pl: String, val image: ImageVector) {
+    val label get() = tr(en, pl)
+}
+
 /** Keys are the icon names the original app stored; they stay valid in old databases and backups. */
-val GOAL_ICONS: Map<String, Pair<String, ImageVector>> = linkedMapOf(
-    "checkmark-circle-outline" to ("Habit" to Icons.Outlined.TaskAlt),
-    "water-outline" to ("Water" to Icons.Outlined.WaterDrop),
-    "nutrition-outline" to ("Nutrition" to Icons.Outlined.Eco),
-    "restaurant-outline" to ("Meal" to Icons.Outlined.Restaurant),
-    "moon-outline" to ("Sleep" to Icons.Outlined.Bedtime),
-    "bed-outline" to ("Rest" to Icons.Outlined.Hotel),
-    "walk-outline" to ("Walk" to Icons.AutoMirrored.Outlined.DirectionsWalk),
-    "footsteps-outline" to ("Steps" to Icons.Outlined.Hiking),
-    "bicycle-outline" to ("Cycling" to Icons.AutoMirrored.Outlined.DirectionsBike),
-    "barbell-outline" to ("Strength" to Icons.Outlined.FitnessCenter),
-    "fitness-outline" to ("Fitness" to Icons.Outlined.MonitorHeart),
-    "body-outline" to ("Body" to Icons.Outlined.AccessibilityNew),
-    "book-outline" to ("Reading" to Icons.AutoMirrored.Outlined.MenuBook),
-    "leaf-outline" to ("Mindfulness" to Icons.Outlined.SelfImprovement),
-    "flower-outline" to ("Wellness" to Icons.Outlined.Spa),
-    "star-outline" to ("Star" to Icons.Outlined.StarOutline),
-    "heart-outline" to ("Heart" to Icons.Outlined.FavoriteBorder),
-    "sunny-outline" to ("Sunlight" to Icons.Outlined.WbSunny),
-    "time-outline" to ("Time" to Icons.Outlined.Schedule),
-    "alarm-outline" to ("Alarm" to Icons.Outlined.Alarm),
-    "calendar-outline" to ("Calendar" to Icons.Outlined.CalendarMonth),
-    "flag-outline" to ("Goal" to Icons.Outlined.Flag),
-    "trophy-outline" to ("Trophy" to Icons.Outlined.EmojiEvents),
-    "medal-outline" to ("Medal" to Icons.Outlined.MilitaryTech),
-    "pulse-outline" to ("Pulse" to Icons.Outlined.MonitorHeart),
-    "journal-outline" to ("Journal" to Icons.Outlined.Book),
-    "pencil-outline" to ("Writing" to Icons.Outlined.Edit),
-    "home-outline" to ("Home" to Icons.Outlined.Home),
-    "briefcase-outline" to ("Work" to Icons.Outlined.WorkOutline),
-    "school-outline" to ("Study" to Icons.Outlined.School),
-    "cash-outline" to ("Finance" to Icons.Outlined.Savings),
-    "people-outline" to ("Social" to Icons.Outlined.PeopleOutline),
+val GOAL_ICONS: Map<String, GoalIcon> = linkedMapOf(
+    "checkmark-circle-outline" to GoalIcon("Habit", "Nawyk", Icons.Outlined.TaskAlt),
+    "water-outline" to GoalIcon("Water", "Woda", Icons.Outlined.WaterDrop),
+    "nutrition-outline" to GoalIcon("Nutrition", "Odżywianie", Icons.Outlined.Eco),
+    "restaurant-outline" to GoalIcon("Meal", "Posiłek", Icons.Outlined.Restaurant),
+    "moon-outline" to GoalIcon("Sleep", "Sen", Icons.Outlined.Bedtime),
+    "bed-outline" to GoalIcon("Rest", "Odpoczynek", Icons.Outlined.Hotel),
+    "walk-outline" to GoalIcon("Walk", "Spacer", Icons.AutoMirrored.Outlined.DirectionsWalk),
+    "footsteps-outline" to GoalIcon("Steps", "Kroki", Icons.Outlined.Hiking),
+    "bicycle-outline" to GoalIcon("Cycling", "Rower", Icons.AutoMirrored.Outlined.DirectionsBike),
+    "barbell-outline" to GoalIcon("Strength", "Siła", Icons.Outlined.FitnessCenter),
+    "fitness-outline" to GoalIcon("Fitness", "Fitness", Icons.Outlined.MonitorHeart),
+    "body-outline" to GoalIcon("Body", "Ciało", Icons.Outlined.AccessibilityNew),
+    "book-outline" to GoalIcon("Reading", "Czytanie", Icons.AutoMirrored.Outlined.MenuBook),
+    "leaf-outline" to GoalIcon("Mindfulness", "Uważność", Icons.Outlined.SelfImprovement),
+    "flower-outline" to GoalIcon("Wellness", "Dobrostan", Icons.Outlined.Spa),
+    "star-outline" to GoalIcon("Star", "Gwiazda", Icons.Outlined.StarOutline),
+    "heart-outline" to GoalIcon("Heart", "Serce", Icons.Outlined.FavoriteBorder),
+    "sunny-outline" to GoalIcon("Sunlight", "Słońce", Icons.Outlined.WbSunny),
+    "time-outline" to GoalIcon("Time", "Czas", Icons.Outlined.Schedule),
+    "alarm-outline" to GoalIcon("Alarm", "Alarm", Icons.Outlined.Alarm),
+    "calendar-outline" to GoalIcon("Calendar", "Kalendarz", Icons.Outlined.CalendarMonth),
+    "flag-outline" to GoalIcon("Goal", "Cel", Icons.Outlined.Flag),
+    "trophy-outline" to GoalIcon("Trophy", "Puchar", Icons.Outlined.EmojiEvents),
+    "medal-outline" to GoalIcon("Medal", "Medal", Icons.Outlined.MilitaryTech),
+    "pulse-outline" to GoalIcon("Pulse", "Puls", Icons.Outlined.MonitorHeart),
+    "journal-outline" to GoalIcon("Journal", "Dziennik", Icons.Outlined.Book),
+    "pencil-outline" to GoalIcon("Writing", "Pisanie", Icons.Outlined.Edit),
+    "home-outline" to GoalIcon("Home", "Dom", Icons.Outlined.Home),
+    "briefcase-outline" to GoalIcon("Work", "Praca", Icons.Outlined.WorkOutline),
+    "school-outline" to GoalIcon("Study", "Nauka", Icons.Outlined.School),
+    "cash-outline" to GoalIcon("Finance", "Finanse", Icons.Outlined.Savings),
+    "people-outline" to GoalIcon("Social", "Ludzie", Icons.Outlined.PeopleOutline),
 )
 const val DEFAULT_GOAL_ICON = "checkmark-circle-outline"
 
-fun goalIcon(key: String?): ImageVector = (GOAL_ICONS[key] ?: GOAL_ICONS.getValue(DEFAULT_GOAL_ICON)).second
+fun goalIcon(key: String?): ImageVector = (GOAL_ICONS[key] ?: GOAL_ICONS.getValue(DEFAULT_GOAL_ICON)).image
 
 @Composable
 fun IconPicker(selected: String?, onPick: (String) -> Unit) = FlowRow(Modifier.padding(horizontal = GUTTER)) {
@@ -97,6 +102,6 @@ fun IconPicker(selected: String?, onPick: (String) -> Unit) = FlowRow(Modifier.p
                 .background(if (on) MaterialTheme.colorScheme.primaryContainer else Color.Transparent, MaterialTheme.shapes.small)
                 .selectable(on, role = Role.RadioButton) { onPick(key) },
             Alignment.Center,
-        ) { Icon(icon.second, icon.first, tint = if (on) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant) }
+        ) { Icon(icon.image, icon.label, tint = if (on) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant) }
     }
 }

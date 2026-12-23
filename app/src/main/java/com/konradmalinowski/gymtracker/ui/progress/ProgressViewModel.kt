@@ -11,6 +11,7 @@ import com.konradmalinowski.gymtracker.data.repo.StatsRepository
 import com.konradmalinowski.gymtracker.data.repo.WorkoutRepository
 import com.konradmalinowski.gymtracker.domain.currentStreak
 import com.konradmalinowski.gymtracker.domain.monday
+import com.konradmalinowski.gymtracker.domain.tr
 import com.konradmalinowski.gymtracker.ui.Messenger
 import com.konradmalinowski.gymtracker.ui.asState
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -58,5 +59,5 @@ class ProgressViewModel @Inject constructor(
     val photos = body.photos.asState()
     val photoFile: (String) -> File = photos::photo
 
-    fun logPast(date: LocalDate, open: (String) -> Unit) = messenger.run { open(workouts.createPast(date, "Workout")) }
+    fun logPast(date: LocalDate, open: (String) -> Unit) = messenger.run { open(workouts.createPast(date, tr("Workout", "Trening"))) }
 }
