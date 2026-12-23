@@ -24,7 +24,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
-import androidx.compose.material.icons.outlined.FitnessCenter
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
@@ -64,6 +63,7 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.rememberTextMeasurer
@@ -138,10 +138,12 @@ fun Loading() {
 @Composable
 fun Rule(inset: Dp = 0.dp) = HorizontalDivider(Modifier.padding(start = inset), color = MaterialTheme.colorScheme.outlineVariant)
 
+/** Starts a part of the page. [divided] is off for the first one, which has nothing above it to be told apart from. */
 @Composable
-fun Section(text: String, modifier: Modifier = Modifier, trailing: @Composable () -> Unit = {}) {
+fun Section(text: String, modifier: Modifier = Modifier, divided: Boolean = true, trailing: @Composable () -> Unit = {}) = Column(modifier.padding(top = if (divided) 20.dp else 0.dp)) {
+    if (divided) Rule()
     Row(
-        modifier.fillMaxWidth().padding(start = GUTTER, end = 8.dp, top = 24.dp).heightIn(min = 48.dp),
+        Modifier.fillMaxWidth().padding(start = GUTTER, end = 8.dp, top = 8.dp).heightIn(min = 48.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(text, Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.typography.titleMedium)
@@ -201,10 +203,12 @@ fun SwitchEntry(title: String, checked: Boolean, supporting: String? = null, ena
     Switch(checked, null, enabled = enabled)
 }
 
+/** [context] says what the number is measured against, usually the period before. */
 @Composable
-fun Figure(value: String, label: String, modifier: Modifier = Modifier) = Column(modifier.semantics(mergeDescendants = true) {}) {
+fun Figure(value: String, label: String, modifier: Modifier = Modifier, context: String? = null) = Column(modifier.semantics(mergeDescendants = true) {}) {
     Text(value, style = Numerals.large, maxLines = 1, overflow = TextOverflow.Ellipsis)
-    Text(label, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    Text(label, style = MaterialTheme.typography.bodyMedium)
+    if (context != null) Text(context, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
 }
 
 @Composable
@@ -222,15 +226,26 @@ fun Empty(title: String, body: String, modifier: Modifier = Modifier, action: (@
 }
 
 @Composable
-fun ExerciseThumb(images: String, size: Dp = 48.dp) {
+fun ExerciseThumb(images: String, name: String, size: Dp = 48.dp) {
     val uri = remember(images) { imageUri(images) }
     Surface(Modifier.size(size), shape = MaterialTheme.shapes.extraSmall, color = MaterialTheme.colorScheme.surfaceContainerHighest) {
         if (uri != null) AsyncImage(uri, null, contentScale = ContentScale.Crop)
-        else Box(contentAlignment = Alignment.Center) {
-            Icon(Icons.Outlined.FitnessCenter, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        else Box(Modifier.clearAndSetSemantics {}, Alignment.Center) {
+            Text(initials(name), style = if (size < 56.dp) Numerals.body else Numerals.medium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
         }
     }
 }
+
+/** First letters of the first two words that are not in brackets. Most of the library has no photo, and these tell rows apart. */
+internal fun initials(name: String): String =
+    name.substringBefore('(').split(' ', '-', '/').filter { it.firstOrNull()?.isLetterOrDigit() == true }.take(2).joinToString("") { it.take(1).uppercase() }
+
+/** The one raised block on a screen, holding its focal point. */
+@Composable
+fun Panel(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) =
+    Surface(modifier.fillMaxWidth().padding(horizontal = GUTTER), shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainer) {
+        Column(Modifier.padding(vertical = 12.dp), content = content)
+    }
 
 class MenuAction(val label: String, val destructive: Boolean = false, val onClick: () -> Unit)
 

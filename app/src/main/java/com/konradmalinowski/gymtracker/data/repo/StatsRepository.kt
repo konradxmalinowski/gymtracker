@@ -1,5 +1,6 @@
 package com.konradmalinowski.gymtracker.data.repo
 
+import com.konradmalinowski.gymtracker.domain.SetValues
 import com.konradmalinowski.gymtracker.data.db.GymDatabase
 import com.konradmalinowski.gymtracker.data.db.ProgressRow
 import com.konradmalinowski.gymtracker.data.db.SessionTotal
@@ -25,6 +26,9 @@ enum class StatsRange(private val en: String, private val pl: String, val days: 
     val label get() = tr(en, pl)
 
     fun start(today: LocalDate): LocalDate? = days?.let { today.minusDays(it - 1) }
+
+    /** First day of the equally long period before this one. */
+    fun previousStart(today: LocalDate): LocalDate? = days?.let { today.minusDays(it * 2 - 1) }
 }
 
 data class Bucket(val label: String, val start: LocalDate, val sessions: List<SessionTotal>) {
@@ -70,6 +74,26 @@ fun stalledExercises(rows: List<ProgressRow>, today: LocalDate): List<Stalled> =
         Stalled(sets.last().exerciseId, sets.last().name, sessions.size - 1 - at, sessions[at].first)
     }.sortedByDescending { it.sessions }
 
+data class Improvement(val exerciseId: String, val name: String, val tracking: TrackingType, val before: SetValues, val now: SetValues, val date: LocalDate, val gain: Double)
+
+/**
+ * Exercises whose best set since [from] beats everything logged earlier, the biggest gain first.
+ * An exercise new in the period is measured against its first workout.
+ */
+fun improvements(rows: List<ProgressRow>, from: LocalDate?): List<Improvement> =
+    rows.groupBy { it.exerciseId }.values.mapNotNull { sets ->
+        val rated = sets.mapNotNull { row -> row.worth()?.let { row to it } }
+        val start = from?.toString().orEmpty()
+        val earlier = rated.filter { it.first.date < start }.ifEmpty { rated.filter { it.first.sessionId == rated.first().first.sessionId } }
+        val before = earlier.maxByOrNull { it.second } ?: return@mapNotNull null
+        val now = rated.filter { it.first.date >= start }.maxByOrNull { it.second } ?: return@mapNotNull null
+        if (now.second <= before.second + 1e-6) return@mapNotNull null
+        val gain = if (before.second > 0) (now.second / before.second - 1).coerceAtMost(1.0) else 1.0
+        Improvement(now.first.exerciseId, now.first.name, TrackingType.of(now.first.trackingType), before.first.values(), now.first.values(), LocalDate.parse(now.first.date), gain)
+    }.sortedByDescending { it.gain }
+
+private fun ProgressRow.values() = SetValues(weightKg, reps, durationSeconds)
+
 @Singleton
 class StatsRepository @Inject constructor(private val db: GymDatabase) {
     fun sessions(from: LocalDate?) = db.stats().observeSessions(from?.toString().orEmpty())
@@ -78,6 +102,8 @@ class StatsRepository @Inject constructor(private val db: GymDatabase) {
     }
 
     fun stalled(today: LocalDate) = db.stats().observeProgress(today.minusMonths(6).toString()).map { stalledExercises(it, today) }
+
+    fun improvements(from: LocalDate?) = db.stats().observeProgress("").map { improvements(it, from) }
 
     fun bodyParts(from: LocalDate?) = db.stats().observeBodyParts(from?.toString().orEmpty())
 }

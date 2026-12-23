@@ -19,11 +19,20 @@ import com.konradmalinowski.gymtracker.ui.Messenger
 import com.konradmalinowski.gymtracker.ui.asState
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 
+@OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel
-class PlansViewModel @Inject constructor(private val repo: PlanRepository, private val transfer: TransferRepository, private val messenger: Messenger) : ViewModel() {
+class PlansViewModel @Inject constructor(private val repo: PlanRepository, private val workouts: WorkoutRepository, private val transfer: TransferRepository, private val messenger: Messenger) : ViewModel() {
     val plans = repo.plans.asState()
+    val activeDays = repo.active.map { it?.id }.distinctUntilChanged().flatMapLatest { id -> if (id == null) flowOf(emptyList()) else repo.days(id) }.asState()
+    val inWorkout = workouts.active.map { it != null }.asState()
+    fun start(dayId: String, open: (String) -> Unit) = messenger.run { open(workouts.startFromPlanDay(dayId)) }
 
     /** The first plan is almost always the one to train, so it needs no second step. */
     private suspend fun opened(id: String, open: (String) -> Unit) {

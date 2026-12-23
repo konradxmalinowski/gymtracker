@@ -7,10 +7,10 @@ Offline workout log for Android. Plans, sets, rest timer, records, body measurem
 **[Download the latest APK](https://github.com/konradxmalinowski/gymtracker/releases/latest)** (Android 8.0 or newer)
 
 <p>
-  <img src="docs/screenshots/today.png" width="24%" alt="Today: the next day of the active plan, this week and recent workouts">
-  <img src="docs/screenshots/workout.png" width="24%" alt="Workout in progress: sets with last time's values and the rest timer">
-  <img src="docs/screenshots/progress.png" width="24%" alt="Progress: lifted volume over three months and sets per muscle">
-  <img src="docs/screenshots/exercises.png" width="24%" alt="Exercise library with search and filters">
+  <img src="docs/screenshots/today.png" width="24%" alt="Today: the next workout with its exercises, and this week">
+  <img src="docs/screenshots/workout.png" width="24%" alt="Workout in progress: logged sets, the rest timer and the controls for the next set">
+  <img src="docs/screenshots/progress.png" width="24%" alt="Progress: what improved over three months and by how much">
+  <img src="docs/screenshots/exercises.png" width="24%" alt="Exercise library with search, filters and recently trained exercises">
 </p>
 
 ## What it does
@@ -18,7 +18,7 @@ Offline workout log for Android. Plans, sets, rest timer, records, body measurem
 - Workouts from a plan or from scratch, with last time's values, a suggested next step, supersets, warm-up and drop sets, plate calculator, stopwatch and a rest timer that keeps running in the background
 - Library of 2791 exercises with search and filters, 873 of them with pictures, plus your own exercises
 - Training plans split into days with their own weekdays, ready-made plans, deload weeks, and plans shared as a file
-- Records, estimated one-rep max, volume charts, weekly sets per muscle, goals and a workout calendar
+- What improved and what stands still, records, estimated one-rep max, volume charts, weekly sets per muscle, goals and a workout calendar
 - Body weight, measurements and progress photos with side-by-side comparison
 - Daily goals and reminders you can answer from the notification
 - Weekly automatic backup, ZIP or JSON backup and import, CSV export
@@ -32,7 +32,7 @@ Offline workout log for Android. Plans, sets, rest timer, records, body measurem
 
 1. In the old app, export a JSON backup and save any progress photos you want to keep.
 2. Uninstall the old app. Android refuses to install 2.0 over it, because the two are signed with different keys.
-3. Install 2.0 and open **Settings > Backup and import**.
+3. Install 2.0 and open **Profile > Backup and import**.
 
 Uninstalling deletes the old app's data, so check that the backup file is somewhere safe first.
 
@@ -61,7 +61,7 @@ Without that file the release build uses the debug key. It runs, but it cannot u
 
 ## Stack
 
-Kotlin, Jetpack Compose with Material 3, Room, DataStore, Navigation Compose, Hilt, Coroutines. [CLAUDE.md](CLAUDE.md) describes how the code is laid out. [docs/expo](docs/expo) is the history of the earlier Expo app and does not describe this code.
+Kotlin, Jetpack Compose with Material 3, Room, DataStore, Navigation Compose, Hilt, Coroutines. [CLAUDE.md](CLAUDE.md) describes how the code is laid out and [docs/design.md](docs/design.md) how the screens are designed. [docs/expo](docs/expo) is the history of the earlier Expo app and does not describe this code.
 
 ## Exercise data
 

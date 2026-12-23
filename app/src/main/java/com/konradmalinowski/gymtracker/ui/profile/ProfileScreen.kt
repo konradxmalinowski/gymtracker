@@ -37,7 +37,6 @@ import com.konradmalinowski.gymtracker.ui.components.Chips
 import com.konradmalinowski.gymtracker.ui.components.DateDialog
 import com.konradmalinowski.gymtracker.ui.components.Entry
 import com.konradmalinowski.gymtracker.ui.components.GUTTER
-import com.konradmalinowski.gymtracker.ui.components.Hint
 import com.konradmalinowski.gymtracker.ui.components.Loading
 import com.konradmalinowski.gymtracker.ui.components.Page
 import com.konradmalinowski.gymtracker.ui.components.Rule
@@ -68,12 +67,12 @@ class ProfileViewModel @Inject constructor(private val repo: ProfileRepository, 
 
 /** Changes are saved as they are made; the nickname when its dialog closes. */
 @Composable
-fun ProfileScreen(vm: ProfileViewModel, onBack: () -> Unit, openBackup: () -> Unit) {
+fun PersonalScreen(vm: ProfileViewModel, onBack: () -> Unit) {
     val state by vm.profile.collectAsStateWithLifecycle()
     var dialog by rememberSaveable { mutableStateOf<String?>(null) }
     val pick = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { it?.let(vm::setAvatar) }
     fun choose() = pick.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
-    Page(tr("Profile", "Profil"), onBack) { padding ->
+    Page(tr("Personal details", "Dane osobowe"), onBack) { padding ->
         val rows = state ?: return@Page Loading()
         val profile = rows.firstOrNull() ?: return@Page
         val birth = profile.birthDate?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
@@ -90,12 +89,8 @@ fun ProfileScreen(vm: ProfileViewModel, onBack: () -> Unit, openBackup: () -> Un
             Rule(GUTTER)
             Entry(tr("Birth date", "Data urodzenia"), supporting = birth?.let { tr("${it.short(LocalDate.MIN)}, ${Period.between(it, LocalDate.now()).years} years old", "${it.short(LocalDate.MIN)}, wiek: ${Period.between(it, LocalDate.now()).years}") } ?: tr("Not set", "Nie podano"), onClick = { dialog = "birth" }, onClickLabel = tr("Edit", "Edytuj"),
                 trailing = { if (birth != null) IconButton({ vm.save(profile.nickname, null, profile.sex) }) { Icon(Icons.Outlined.Close, tr("Clear birth date", "Wyczyść datę urodzenia")) } })
-            Rule(GUTTER)
             Section(tr("Sex (optional)", "Płeć (opcjonalnie)"))
             Chips(SEXES, { it.first == profile.sex }, { it.second }, Modifier.padding(horizontal = GUTTER)) { (key) -> vm.save(profile.nickname, birth, key.takeIf { it != profile.sex }) }
-            Section(tr("Your data", "Twoje dane"))
-            Hint(tr("GymTracker has no account and sends nothing anywhere. Your profile, workouts and photos exist on this phone only.", "GymTracker nie ma konta i niczego nigdzie nie wysyła. Profil, treningi i zdjęcia są tylko na tym telefonie."))
-            Entry(tr("Back up or move your data", "Zrób kopię lub przenieś dane"), onClick = openBackup)
         }
         when (dialog) {
             "name" -> TextDialog(tr("Nickname", "Pseudonim"), tr("Nickname", "Pseudonim"), profile.nickname, { dialog = null }, validate = { if (it.trim().length > MAX_NICKNAME) tr("Up to $MAX_NICKNAME characters", "Najwyżej $MAX_NICKNAME znaków") else null }) { vm.save(it, birth, profile.sex) }

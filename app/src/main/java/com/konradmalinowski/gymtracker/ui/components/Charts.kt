@@ -35,15 +35,18 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 import com.konradmalinowski.gymtracker.domain.APP_LOCALE
+import com.konradmalinowski.gymtracker.domain.axisSteps
 import com.konradmalinowski.gymtracker.domain.monday
 import com.konradmalinowski.gymtracker.domain.short
 import com.konradmalinowski.gymtracker.domain.tr
+import com.konradmalinowski.gymtracker.domain.trimNumber
 import com.konradmalinowski.gymtracker.ui.theme.Numerals
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
@@ -130,8 +133,17 @@ fun LineChart(points: List<ChartPoint>, format: (Double) -> String, description:
 
 data class ChartBar(val label: String, val value: Double)
 
+/** Horizontal lines carry round values, written with [axis]. [average] is a dashed line to hold the bars against. */
 @Composable
-fun BarChart(bars: List<ChartBar>, format: (Double) -> String, description: String, modifier: Modifier = Modifier) {
+fun BarChart(
+    bars: List<ChartBar>,
+    format: (Double) -> String,
+    description: String,
+    modifier: Modifier = Modifier,
+    whole: Boolean = false,
+    average: Double? = null,
+    axis: (Double) -> String = { trimNumber(it, 1) },
+) {
     if (bars.isEmpty()) return
     var picked by remember(bars) { mutableStateOf(bars.indexOfLast { it.value > 0 }.takeIf { it >= 0 } ?: bars.lastIndex) }
     val index = picked.coerceIn(bars.indices)
@@ -139,39 +151,54 @@ fun BarChart(bars: List<ChartBar>, format: (Double) -> String, description: Stri
     val soft = MaterialTheme.colorScheme.secondary.copy(alpha = .45f)
     val base = MaterialTheme.colorScheme.outlineVariant
     val labels = MaterialTheme.colorScheme.onSurfaceVariant
-    val top = bars.maxOf { it.value }.takeIf { it > 0 } ?: 1.0
+    val measurer = rememberTextMeasurer()
+    val lines = remember(bars, whole) { axisSteps(bars.maxOf { it.value }, whole) }
+    val top = lines.lastOrNull() ?: 1.0
+    val axisStyle = Numerals.small.copy(color = labels)
+    val names = lines.map { measurer.measure(axis(it), axisStyle) }
+    val gutter = names.maxOfOrNull { it.size.width }?.let { with(LocalDensity.current) { it + 8.dp.toPx() } } ?: 0f
+    fun barAt(x: Float, width: Float) = ((x - gutter) / (width - gutter) * bars.size).toInt().coerceIn(bars.indices)
 
     Column(modifier.padding(horizontal = GUTTER)) {
         Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(format(bars[index].value), style = Numerals.large)
-            Text(bars[index].label, Modifier.padding(bottom = 4.dp), style = MaterialTheme.typography.bodyMedium, color = labels)
+            Text(bars[index].label, Modifier.weight(1f).padding(bottom = 4.dp), style = MaterialTheme.typography.bodyMedium, color = labels)
+            if (average != null) Text(tr("average ${axis(average)}", "średnia ${axis(average)}"), Modifier.padding(bottom = 4.dp), style = MaterialTheme.typography.bodyMedium, color = labels)
         }
         Canvas(
             Modifier
                 .fillMaxWidth()
                 .padding(top = 12.dp)
-                .height(144.dp)
+                .height(160.dp)
                 .semantics { contentDescription = tr("$description. Highest ${format(bars.maxOf { it.value })}, latest ${format(bars.last().value)}.", "$description. Najwięcej ${format(bars.maxOf { it.value })}, ostatnio ${format(bars.last().value)}.") }
-                .pointerInput(bars) { detectTapGestures { picked = (it.x / size.width * bars.size).toInt().coerceIn(bars.indices) } }
+                .pointerInput(bars) { detectTapGestures { picked = barAt(it.x, size.width.toFloat()) } }
                 .pointerInput(bars) {
-                    detectHorizontalDragGestures { change, _ -> picked = (change.position.x / size.width * bars.size).toInt().coerceIn(bars.indices) }
+                    detectHorizontalDragGestures { change, _ -> picked = barAt(change.position.x, size.width.toFloat()) }
                 },
         ) {
-            val slot = size.width / bars.size
+            val head = 8.dp.toPx()
+            val plot = size.height - head
+            fun y(value: Double) = size.height - (value / top * plot).toFloat()
+            lines.forEachIndexed { i, value ->
+                drawLine(base, Offset(gutter, y(value)), Offset(size.width, y(value)), 1.dp.toPx())
+                drawText(names[i], topLeft = Offset(gutter - 8.dp.toPx() - names[i].size.width, (y(value) - names[i].size.height / 2).coerceAtLeast(0f)))
+            }
+            val slot = (size.width - gutter) / bars.size
             val width = (slot * .7f).coerceAtMost(40.dp.toPx())
             bars.forEachIndexed { i, bar ->
-                val height = (bar.value / top * size.height).toFloat()
+                val height = (bar.value / top * plot).toFloat()
                 if (height > 0) {
                     drawRoundRect(
                         if (i == index) strong else soft,
-                        Offset(slot * i + (slot - width) / 2, size.height - height), Size(width, height),
+                        Offset(gutter + slot * i + (slot - width) / 2, size.height - height), Size(width, height),
                         CornerRadius(2.dp.toPx().coerceAtMost(width / 2)),
                     )
                 }
             }
-            drawLine(base, Offset(0f, size.height), Offset(size.width, size.height), 1.dp.toPx())
+            if (average != null) drawLine(labels, Offset(gutter, y(average)), Offset(size.width, y(average)), 1.5.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(6.dp.toPx(), 5.dp.toPx())))
+            drawLine(base, Offset(gutter, size.height), Offset(size.width, size.height), 1.dp.toPx())
         }
-        Row(Modifier.fillMaxWidth().padding(top = 4.dp), Arrangement.SpaceBetween) {
+        Row(Modifier.fillMaxWidth().padding(start = with(LocalDensity.current) { gutter.toDp() }, top = 4.dp), Arrangement.SpaceBetween) {
             Text(bars.first().label, style = MaterialTheme.typography.bodySmall, color = labels)
             if (bars.size > 1) Text(bars.last().label, style = MaterialTheme.typography.bodySmall, color = labels)
         }

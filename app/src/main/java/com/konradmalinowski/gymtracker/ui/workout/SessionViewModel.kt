@@ -1,5 +1,7 @@
 package com.konradmalinowski.gymtracker.ui.workout
 
+import kotlinx.coroutines.flow.distinctUntilChangedBy
+import com.konradmalinowski.gymtracker.data.db.SessionEntity
 import android.graphics.Bitmap
 import android.net.Uri
 import android.os.SystemClock
@@ -53,6 +55,8 @@ data class SessionUi(
     val suggestions: Map<String, Suggestion>,
     val records: List<RecordRow>,
     val timer: ActiveStateEntity?,
+    /** The same plan day done the time before. */
+    val previous: SessionEntity? = null,
 )
 
 val WorkingSetView.values get() = SetValues(weightKg, reps, durationSeconds, distanceM)
@@ -84,7 +88,8 @@ class SessionViewModel @Inject constructor(
         },
         workouts.sessionRecords(sessionId),
         workouts.timerState(sessionId),
-    ) { base, records, timer -> base.copy(records = records, timer = timer) }
+        detail.map { it?.session }.distinctUntilChangedBy { it?.planDayId to it?.startedAt }.mapLatest { it?.let { session -> workouts.previousOfDay(session) } },
+    ) { base, records, timer, previous -> base.copy(records = records, timer = timer, previous = previous) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
 
     private fun suggest(item: LoggedExercise, last: Map<String, List<WorkingSetView>>, targets: Map<String, PlanDayExerciseEntity>, options: Settings): Suggestion? {

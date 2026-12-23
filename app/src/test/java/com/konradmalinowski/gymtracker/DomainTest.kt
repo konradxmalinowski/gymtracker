@@ -101,7 +101,7 @@ class DomainTest {
     @Test
     fun `used exercises come before unused ones, favourites first`() {
         fun row(name: String, last: Long?, favorite: Boolean = false) =
-            ExerciseRow(name, name, name.lowercase(), "seed", null, null, null, null, null, "weight_reps", "[]", favorite, last, null)
+            ExerciseRow(name, name, name.lowercase(), "seed", null, null, null, null, null, "weight_reps", "[]", favorite, last, null, null)
         val rows = listOf(row("Curl", null), row("Squat", 10), row("Row", 20), row("Dip", null, favorite = true))
         assertEquals(listOf("Dip", "Row", "Squat", "Curl"), filterExercises(rows, ExerciseFilter()).map { it.name })
         assertEquals(listOf("Squat"), filterExercises(rows, ExerciseFilter(query = "squ")).map { it.name })
@@ -110,7 +110,7 @@ class DomainTest {
     @Test
     fun `search puts the closest names first and pictures before no pictures`() {
         fun row(name: String, images: String = "[]", other: String = "") =
-            ExerciseRow(name, name, "${name.lowercase()} $other", "catalog", null, null, null, null, null, "weight_reps", images, false, null, null)
+            ExerciseRow(name, name, "${name.lowercase()} $other", "catalog", null, null, null, null, null, "weight_reps", images, false, null, null, null)
         val rows = listOf(row("Chin-Up", """["a"]""", "pull up"), row("Archer Pull Up"), row("Weighted Pull Up", """["b"]"""), row("Pull Up"))
         assertEquals(listOf("Pull Up", "Weighted Pull Up", "Archer Pull Up", "Chin-Up"), filterExercises(rows, ExerciseFilter(query = "pull up")).map { it.name })
     }

@@ -11,7 +11,6 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onFirst
-import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
@@ -46,8 +45,8 @@ class WorkoutFlowTest {
     @Test
     fun everyTabOpens() {
         val tabs = listOf(
-            tr("Plans", "Plany") to tr("New plan", "Nowy plan"), tr("Exercises", "Ćwiczenia") to tr("Create exercise", "Utwórz ćwiczenie"),
-            tr("Goals", "Cele") to tr("New goal", "Nowy cel"), tr("Progress", "Postępy") to null, tr("Today", "Dzisiaj") to tr("Settings", "Ustawienia"),
+            tr("Training", "Trening") to tr("New plan", "Nowy plan"), tr("Exercises", "Ćwiczenia") to tr("Create exercise", "Utwórz ćwiczenie"),
+            tr("Progress", "Postępy") to null, tr("Profile", "Profil") to null, tr("Today", "Dzisiaj") to null,
         )
         for ((tab, landmark) in tabs) {
             tap(hasText(tab) and hasClickAction())
@@ -72,16 +71,16 @@ class WorkoutFlowTest {
         rule.waitUntilAtLeastOneExists(weight, WAIT)
         rule.onNode(weight).performTextReplacement("100")
         rule.onNode(hasContentDescription(tr("Repetitions, set 1", "Powtórzenia, seria 1"))).performTextReplacement("5")
-        tap(hasContentDescription(tr("Set 1 done", "Seria 1 zrobiona")))
+        tap(button(tr("Log set", "Zapisz serię")))
         rule.waitUntilAtLeastOneExists(button(tr("Skip", "Pomiń")), WAIT)
 
         tap(button(tr("Finish", "Zakończ")))
         rule.waitUntilAtLeastOneExists(hasText(tr("Finish workout?", "Zakończyć trening?")), WAIT)
-        rule.onAllNodes(button(tr("Finish", "Zakończ"))).onLast().performClick()
+        tap(button(tr("Save workout", "Zapisz trening")))
 
         rule.waitUntilAtLeastOneExists(hasContentDescription(tr("Share workout", "Udostępnij trening")), WAIT)
         rule.runOnUiThread { rule.activity.onBackPressedDispatcher.onBackPressed() }
-        rule.waitUntilAtLeastOneExists(hasText(tr("Recently", "Ostatnio")), WAIT)
+        rule.waitUntilAtLeastOneExists(hasText(tr("Last workout", "Ostatni trening")), WAIT)
     }
 
     private fun button(text: String) = hasText(text) and hasClickAction()

@@ -3,7 +3,7 @@ package com.konradmalinowski.gymtracker.ui
 import kotlinx.serialization.Serializable
 
 @Serializable data object TodayRoute
-@Serializable data object PlansRoute
+@Serializable data object TrainingRoute
 @Serializable data object ExercisesRoute
 @Serializable data object GoalsRoute
 @Serializable data object ProgressRoute
@@ -24,6 +24,8 @@ import kotlinx.serialization.Serializable
 @Serializable data class PhotoRoute(val photoId: String)
 @Serializable data class ComparePhotosRoute(val firstId: String, val secondId: String)
 @Serializable data object ProfileRoute
-@Serializable data object SettingsRoute
+@Serializable data object PersonalRoute
+/** [group] is the name of a SettingsGroup. */
+@Serializable data class SettingsRoute(val group: String)
 @Serializable data object BackupRoute
 @Serializable data object UpdateRoute
