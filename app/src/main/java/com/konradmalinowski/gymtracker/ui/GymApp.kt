@@ -93,6 +93,7 @@ import com.konradmalinowski.gymtracker.ui.progress.PhotosScreen
 import com.konradmalinowski.gymtracker.ui.progress.ProgressScreen
 import com.konradmalinowski.gymtracker.ui.settings.BackupScreen
 import com.konradmalinowski.gymtracker.ui.settings.SettingsScreen
+import com.konradmalinowski.gymtracker.ui.settings.UpdateScreen
 import com.konradmalinowski.gymtracker.ui.theme.Numerals
 import com.konradmalinowski.gymtracker.ui.today.TodayScreen
 import com.konradmalinowski.gymtracker.ui.workout.SessionScreen
@@ -203,7 +204,7 @@ private fun GymNavHost(nav: NavHostController) {
         popEnterTransition = { fadeIn(tween(180)) }, popExitTransition = { fadeOut(tween(120)) },
     ) {
         composable<TodayRoute> {
-            TodayScreen(hiltViewModel(), workout, { go(SessionRoute(it)) }, { nav.openTop(PlansRoute) }, { go(PlanDayRoute(it)) }, { nav.openTop(GoalsRoute) }, exercise, { go(ProfileRoute) }, { go(SettingsRoute) })
+            TodayScreen(hiltViewModel(), workout, { go(SessionRoute(it)) }, { nav.openTop(PlansRoute) }, { go(PlanDayRoute(it)) }, { nav.openTop(GoalsRoute) }, exercise, { go(ProfileRoute) }, { go(SettingsRoute) }, { go(UpdateRoute) })
         }
         composable<PlansRoute> { PlansScreen(hiltViewModel()) { nav.navigate(PlanRoute(it)) } }
         composable<PlanRoute> { PlanScreen(hiltViewModel(), back, { nav.navigate(PlanDayRoute(it)) }, { nav.navigate(PlanRoute(it)) }) }
@@ -244,7 +245,8 @@ private fun GymNavHost(nav: NavHostController) {
         }
 
         composable<ProfileRoute> { ProfileScreen(hiltViewModel(), back) { go(BackupRoute) } }
-        composable<SettingsRoute> { SettingsScreen(hiltViewModel(), back) { go(BackupRoute) } }
+        composable<SettingsRoute> { SettingsScreen(hiltViewModel(), back, { go(BackupRoute) }) { go(UpdateRoute) } }
         composable<BackupRoute> { BackupScreen(hiltViewModel(), back) }
+        composable<UpdateRoute> { UpdateScreen(hiltViewModel(), back) }
     }
 }

@@ -11,7 +11,9 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.jsonPrimitive
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -42,6 +44,8 @@ class SettingsRepository @Inject constructor(@ApplicationContext private val con
         context.store.data.first().asMap().entries.associate { it.key.name to it.value.toString() }.filterKeys { it in SettingKeys.all }
 
     suspend fun internalValue(key: String): String? = context.store.data.first()[stringPreferencesKey(key)]
+
+    suspend fun internalText(key: String): String? = internalValue(key)?.let { runCatching { Json.parseToJsonElement(it).jsonPrimitive.content }.getOrNull() }
 
     /** Deleted workouts leave no row behind, so their ids wait here until Health Connect has dropped them too. */
     suspend fun healthDeleted(): Set<String> = internalValue(DeviceKeys.HEALTH_DELETED).ids()

@@ -17,6 +17,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.Button
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -79,8 +80,10 @@ fun TodayScreen(
     openExercise: (String) -> Unit,
     openProfile: () -> Unit,
     openSettings: () -> Unit,
+    openUpdates: () -> Unit,
 ) {
     val state by vm.ui.collectAsStateWithLifecycle()
+    val update by vm.update.collectAsStateWithLifecycle()
     LifecycleResumeEffect(Unit) {
         vm.refreshDate()
         onPauseOrDispose {}
@@ -100,6 +103,12 @@ fun TodayScreen(
             item(key = "start") { StartBlock(ui, vm, openWorkout, openPlans, openPlanDay) }
             deloadUntil?.takeIf { isDeload(it, ui.today) }?.let { until ->
                 item(key = "deload") { Hint(tr("Deload week until ${until.short()}: fewer sets and lighter weights", "Tydzień deload do ${until.short()}: mniej serii i lżejsze ciężary")) }
+            }
+            update.release?.let { release ->
+                item(key = "update") {
+                    HorizontalDivider(Modifier.padding(horizontal = GUTTER), color = MaterialTheme.colorScheme.outlineVariant)
+                    Entry(tr("Version ${release.version} is ready", "Jest wersja ${release.version}"), supporting = tr("Tap to update the app", "Dotknij, by zaktualizować aplikację"), onClick = openUpdates)
+                }
             }
             item(key = "week") { WeekStrip(ui.today, ui.trained) }
             if (ui.goals.isNotEmpty()) {

@@ -25,7 +25,7 @@ class HealthPrivacyActivity : ComponentActivity() {
                 Page(tr("Health data", "Dane zdrowotne"), ::finish) { padding ->
                     Column(Modifier.verticalScroll(rememberScrollState()).padding(padding)) {
                         Hint(tr("GymTracker writes the start, end and name of each finished workout, and reads your body weight for the weight chart. Each of the two can be switched off on its own.", "GymTracker zapisuje początek, koniec i nazwę każdego ukończonego treningu oraz odczytuje masę ciała do wykresu. Każdą z tych rzeczy można wyłączyć osobno."))
-                        Hint(tr("The data stays on this phone. The app has no internet access and sends it nowhere. It is part of a backup only when you save one yourself.", "Dane zostają na tym telefonie. Aplikacja nie ma dostępu do internetu i nigdzie ich nie wysyła. Trafiają do kopii zapasowej tylko wtedy, gdy ją zapisujesz lub włączysz automatyczną."))
+                        Hint(tr("The data stays on this phone. The app goes online only to look for its own updates and sends this data nowhere. It is part of a backup only when you save one yourself.", "Dane zostają na tym telefonie. Aplikacja łączy się z internetem tylko po własne aktualizacje i nigdzie tych danych nie wysyła. Trafiają do kopii zapasowej tylko wtedy, gdy ją zapisujesz lub włączysz automatyczną."))
                     }
                 }
             }

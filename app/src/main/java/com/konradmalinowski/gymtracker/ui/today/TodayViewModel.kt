@@ -19,6 +19,7 @@ import com.konradmalinowski.gymtracker.data.repo.isDueOn
 import com.konradmalinowski.gymtracker.domain.monday
 import com.konradmalinowski.gymtracker.ui.Messenger
 import com.konradmalinowski.gymtracker.ui.asState
+import com.konradmalinowski.gymtracker.update.Updater
 import dagger.hilt.android.lifecycle.HiltViewModel
 import java.time.LocalDate
 import javax.inject.Inject
@@ -52,6 +53,7 @@ class TodayViewModel @Inject constructor(
     profiles: ProfileRepository,
     stats: StatsRepository,
     records: RecordRepository,
+    updater: Updater,
 ) : ViewModel() {
     /** Refreshed whenever the screen comes back, so leaving the app open overnight does not show yesterday. */
     private val today = MutableStateFlow(LocalDate.now())
@@ -59,6 +61,7 @@ class TodayViewModel @Inject constructor(
         today.value = LocalDate.now()
     }
 
+    val update = updater.state
     val avatar: (String) -> java.io.File = photos::avatar
 
     private val plan = plans.active.flatMapLatest { plan ->
