@@ -7,8 +7,10 @@ import com.konradmalinowski.gymtracker.data.db.ReminderEntity
 import com.konradmalinowski.gymtracker.data.db.ReminderResponseEntity
 import com.konradmalinowski.gymtracker.data.repo.GOAL_BOOLEAN
 import com.konradmalinowski.gymtracker.data.repo.GoalRepository
+import com.konradmalinowski.gymtracker.data.repo.ReminderPlan
 import com.konradmalinowski.gymtracker.data.repo.isDone
 import com.konradmalinowski.gymtracker.data.repo.isDueOn
+import com.konradmalinowski.gymtracker.data.repo.main
 import com.konradmalinowski.gymtracker.domain.ALL_WEEKDAYS
 import com.konradmalinowski.gymtracker.domain.tr
 import com.konradmalinowski.gymtracker.notifications.REMINDER_SCHEDULED
@@ -56,7 +58,7 @@ class GoalsViewModel @Inject constructor(private val repo: GoalRepository, priva
     }
 
     fun setEnabled(goal: GoalEntity, enabled: Boolean) = messenger.run { repo.saveGoal(goal.copy(isEnabled = enabled)) }
-    fun delete(goal: GoalEntity) = messenger.run { repo.deleteGoal(goal) }
+    fun delete(goal: GoalEntity) = messenger.run { repo.deleteGoal(goal).forEach(scheduler::schedule) }
 
     fun respond(reminder: ReminderEntity, done: Boolean) = messenger.run { scheduler.answer(reminder.id, done) }
     fun setReminderEnabled(reminder: ReminderEntity, enabled: Boolean) = messenger.run {
@@ -67,20 +69,24 @@ class GoalsViewModel @Inject constructor(private val repo: GoalRepository, priva
 }
 
 @HiltViewModel
-class GoalFormViewModel @Inject constructor(handle: SavedStateHandle, private val repo: GoalRepository, private val messenger: Messenger) : ViewModel() {
+class GoalFormViewModel @Inject constructor(
+    handle: SavedStateHandle,
+    private val repo: GoalRepository,
+    private val scheduler: ReminderScheduler,
+    private val messenger: Messenger,
+) : ViewModel() {
     private val id: String? = handle["goalId"]
     val isNew = id == null
     val initial = kotlinx.coroutines.flow.flow {
         val now = System.currentTimeMillis()
-        emit(
-            id?.let { repo.goal(it) } ?: GoalEntity(
-                name = "", icon = DEFAULT_GOAL_ICON, goalType = GOAL_BOOLEAN, activeWeekdays = ALL_WEEKDAYS, sortOrder = Int.MAX_VALUE / 2, createdAt = now, updatedAt = now,
-            ),
+        val goal = id?.let { repo.goal(it) } ?: GoalEntity(
+            name = "", icon = DEFAULT_GOAL_ICON, goalType = GOAL_BOOLEAN, activeWeekdays = ALL_WEEKDAYS, sortOrder = Int.MAX_VALUE / 2, createdAt = now, updatedAt = now,
         )
+        emit(goal to repo.remindersOf(goal.id).main())
     }.asState()
 
-    fun save(goal: GoalEntity, onDone: () -> Unit) = messenger.run {
-        repo.saveGoal(goal)
+    fun save(goal: GoalEntity, plan: ReminderPlan?, onDone: () -> Unit) = messenger.run {
+        repo.saveGoal(goal, plan).forEach(scheduler::schedule)
         onDone()
     }
 }

@@ -20,6 +20,12 @@ val GoalEntity.target get() = if (goalType == GOAL_BOOLEAN) 1.0 else targetValue
 fun GoalEntity.isDone(progress: Double) = progress >= target
 fun GoalEntity.isDueOn(date: LocalDate) = isEnabled && activeWeekdays.hasDay(date.dayOfWeek)
 
+/** When a goal's own reminder comes. */
+data class ReminderPlan(val type: String, val timeOfDay: String?, val intervalMinutes: Int?)
+
+/** The reminder the goal form edits. A goal can have more, added on the Reminders screen. */
+fun List<ReminderEntity>.main() = firstOrNull { it.isEnabled } ?: firstOrNull()
+
 data class ReminderStats(val done: Int, val notDone: Int, val ignored: Int)
 
 fun reminderStats(reminder: ReminderEntity, responses: List<ReminderResponseEntity>, from: LocalDate, to: LocalDate): ReminderStats {
@@ -50,11 +56,38 @@ class GoalRepository @Inject constructor(private val db: GymDatabase) {
     suspend fun reorderGoals(goals: List<GoalEntity>) =
         dao.upsertGoals(goals.mapIndexed { i, goal -> goal.copy(sortOrder = i, updatedAt = now()) })
 
-    /** Reminders outlive their goal: they stay on as standalone reminders. */
-    suspend fun deleteGoal(goal: GoalEntity) = db.withTransaction {
-        dao.upsertGoals(listOf(goal.copy(deletedAt = now(), updatedAt = now())))
-        dao.detachReminders(goal.id, now())
+    suspend fun remindersOf(goalId: String) = dao.remindersOf(goalId)
+
+    /**
+     * Saves the goal with its reminder; no [plan] silences all its reminders. Name, icon and days follow the goal
+     * unless the person gave the reminder its own. Returns the reminders whose alarms have to be set again.
+     */
+    suspend fun saveGoal(goal: GoalEntity, plan: ReminderPlan?): List<ReminderEntity> = db.withTransaction {
+        val before = dao.goal(goal.id) ?: goal
+        saveGoal(goal)
+        val linked = dao.remindersOf(goal.id).map {
+            it.copy(
+                name = if (it.name == before.name) goal.name else it.name,
+                icon = if (it.icon == before.icon) goal.icon else it.icon,
+                activeWeekdays = if (it.activeWeekdays == before.activeWeekdays) goal.activeWeekdays else it.activeWeekdays,
+            )
+        }
+        val rows = if (plan == null) linked.map { it.copy(isEnabled = false) } else {
+            val main = linked.main() ?: ReminderEntity(
+                goalId = goal.id, name = goal.name, icon = goal.icon, reminderType = plan.type, activeWeekdays = goal.activeWeekdays, createdAt = now(), updatedAt = now(),
+            )
+            linked.filter { it.id != main.id } + main.copy(isEnabled = true, reminderType = plan.type, timeOfDay = plan.timeOfDay, intervalMinutes = plan.intervalMinutes)
+        }
+        rows.onEach { saveReminder(it) }
     }
+
+    /** Its reminders go with it. Returns them, so their alarms can be cancelled. */
+    suspend fun deleteGoal(goal: GoalEntity): List<ReminderEntity> = db.withTransaction {
+        dao.upsertGoals(listOf(goal.copy(deletedAt = now(), updatedAt = now())))
+        dao.remindersOf(goal.id).map { it.copy(deletedAt = now()) }.onEach { saveReminder(it) }
+    }
+
+    suspend fun isDoneOn(goal: GoalEntity, date: LocalDate) = goal.isDone(dao.entry(goal.id, date.toString())?.progressValue ?: 0.0)
 
     suspend fun setProgress(goalId: String, date: LocalDate, value: Double) = db.withTransaction {
         val entry = dao.entry(goalId, date.toString())

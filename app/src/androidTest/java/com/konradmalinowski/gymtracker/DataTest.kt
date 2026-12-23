@@ -12,9 +12,13 @@ import com.konradmalinowski.gymtracker.data.db.GymDatabase
 import com.konradmalinowski.gymtracker.data.db.MIGRATIONS
 import com.konradmalinowski.gymtracker.data.db.PhotoEntity
 import com.konradmalinowski.gymtracker.data.db.ProfileEntity
+import com.konradmalinowski.gymtracker.data.db.GoalEntity
+import com.konradmalinowski.gymtracker.data.repo.GOAL_BOOLEAN
+import com.konradmalinowski.gymtracker.data.repo.GoalRepository
 import com.konradmalinowski.gymtracker.data.repo.PhotoStore
 import com.konradmalinowski.gymtracker.data.repo.PlanRepository
 import com.konradmalinowski.gymtracker.data.repo.RecordRepository
+import com.konradmalinowski.gymtracker.data.repo.ReminderPlan
 import com.konradmalinowski.gymtracker.data.repo.WorkoutRepository
 import com.konradmalinowski.gymtracker.data.settings.SettingKeys
 import com.konradmalinowski.gymtracker.data.settings.DeviceKeys
@@ -366,6 +370,27 @@ class DataTest {
         assertEquals("a running workout waits", listOf(id), db.workouts().changedSince(0).map { it.id })
         workouts.discard(running)
         assertEquals(2, db.workouts().changedSince(0).size)
+    }
+
+    @Test
+    fun remindersFollowTheirGoal() = runBlocking {
+        val goals = GoalRepository(db)
+        val goal = GoalEntity(name = "Water", icon = "cup", goalType = GOAL_BOOLEAN, activeWeekdays = 127, createdAt = 1, updatedAt = 1)
+        val made = goals.saveGoal(goal, ReminderPlan("scheduled", "18:00", null)).single()
+        assertEquals(listOf("Water", goal.id, "18:00", 127), listOf(made.name, made.goalId, made.timeOfDay, made.activeWeekdays))
+
+        val own = made.copy(id = "own", name = "Second glass")
+        goals.saveReminder(own)
+        goals.saveGoal(goal.copy(name = "Drink", activeWeekdays = 3), ReminderPlan("interval", null, 60))
+        val changed = goals.remindersOf(goal.id).associateBy { it.id }
+        assertEquals("edited, not added again", 2, changed.size)
+        assertEquals(listOf("Drink", "interval", 60, 3), changed.getValue(made.id).let { listOf(it.name, it.reminderType, it.intervalMinutes, it.activeWeekdays) })
+        assertEquals("Second glass", changed.getValue("own").name)
+
+        assertTrue(goals.saveGoal(goal, null).none { it.isEnabled })
+        assertEquals("a goal without a reminder gets none", 0, goals.saveGoal(goal.copy(id = "quiet"), null).size)
+        assertEquals(2, goals.deleteGoal(goal).size)
+        assertEquals(0, goals.allReminders().size)
     }
 
     private companion object {
