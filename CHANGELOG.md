@@ -3,17 +3,34 @@
 All notable changes to this project are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
-and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
-once it starts tagging real releases.
+and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-**Convention**: this is a living file, not a one-time artifact. Every roadmap
-phase (P0-P16, see `docs/ROADMAP.md`) adds its own dated entry under
-`[Unreleased]` when that phase's commit lands. Entries accumulate under
-`[Unreleased]` until the project is ready to ship - at that point the
-accumulated entries move under a version heading and `package.json`'s version
-stops being a scaffold placeholder.
+## [2.0.0] - 2026-12-23
 
-## [Unreleased]
+GymTracker is now a native Android app, rewritten from scratch in Kotlin and
+Jetpack Compose. The Expo app, including its iOS build, is gone.
+
+### Added
+
+- Light theme, and a system setting that follows the phone
+- Navigation rail and wider layouts on tablets and in landscape
+- Sharing of single progress photos or all of them at once
+- Import that can merge with existing data or replace it, with a preview first
+
+### Changed
+
+- New design for every screen, built on Material 3
+- The rest timer and reminders use Android's own alarms, so they fire with the
+  app closed
+- JSON backups from the Expo app can be imported. Its database is also migrated
+  when the app is installed as an update signed with the same key
+
+### Removed
+
+- iOS support
+- React Native, Expo and the whole npm toolchain
+
+## [1.0.0] - Expo app, never released
 
 ### Added
 

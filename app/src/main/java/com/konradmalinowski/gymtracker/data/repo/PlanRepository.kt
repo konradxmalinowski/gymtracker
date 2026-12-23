@@ -1,0 +1,135 @@
+package com.konradmalinowski.gymtracker.data.repo
+
+import androidx.room.withTransaction
+import com.konradmalinowski.gymtracker.data.db.GymDatabase
+import com.konradmalinowski.gymtracker.data.db.PlanDayEntity
+import com.konradmalinowski.gymtracker.data.db.PlanDayExerciseEntity
+import com.konradmalinowski.gymtracker.data.db.PlanDayRow
+import com.konradmalinowski.gymtracker.data.db.PlanEntity
+import com.konradmalinowski.gymtracker.domain.newId
+import javax.inject.Inject
+import javax.inject.Singleton
+
+/** The day after the one trained last, wrapping around. A plan nobody has started yet begins with day one. */
+fun nextDay(days: List<PlanDayRow>): PlanDayRow? {
+    val usable = days.filter { it.exerciseCount > 0 }.ifEmpty { days }
+    val last = usable.filter { it.lastDone != null }.maxByOrNull { it.lastDone!! } ?: return usable.firstOrNull()
+    return usable[(usable.indexOf(last) + 1) % usable.size]
+}
+
+@Singleton
+class PlanRepository @Inject constructor(private val db: GymDatabase) {
+    private val dao = db.plans()
+    private fun now() = System.currentTimeMillis()
+
+    val plans = dao.observePlans()
+    val active = dao.observeActive()
+    fun plan(id: String) = dao.observePlan(id)
+    fun days(planId: String) = dao.observeDays(planId)
+    fun day(id: String) = dao.observeDay(id)
+    fun exercises(dayId: String) = dao.observeDayExercises(dayId)
+    fun targets(dayId: String) = dao.observeTargets(dayId)
+
+    suspend fun create(name: String, description: String): String = db.withTransaction {
+        val plan = PlanEntity(
+            name = name.trim(), description = description.trim().ifEmpty { null },
+            sortOrder = Int.MAX_VALUE / 2, createdAt = now(), updatedAt = now(),
+        )
+        dao.upsertPlan(plan)
+        plan.id
+    }
+
+    suspend fun edit(id: String, name: String, description: String) = db.withTransaction {
+        dao.plan(id)?.let {
+            dao.upsertPlan(it.copy(name = name.trim().ifEmpty { it.name }, description = description.trim().ifEmpty { null }, updatedAt = now()))
+        }
+    }
+
+    suspend fun setActive(id: String, active: Boolean) = db.withTransaction {
+        dao.deactivateAll(now())
+        if (active) dao.plan(id)?.let { dao.upsertPlan(it.copy(isActive = true, updatedAt = now())) }
+    }
+
+    suspend fun delete(id: String) = db.withTransaction {
+        dao.plan(id)?.let { dao.upsertPlan(it.copy(isActive = false, deletedAt = now(), updatedAt = now())) }
+    }
+
+    suspend fun restore(id: String) = db.withTransaction {
+        dao.plan(id)?.let { dao.upsertPlan(it.copy(deletedAt = null, updatedAt = now())) }
+    }
+
+    suspend fun duplicate(id: String): String? = db.withTransaction {
+        val source = dao.plan(id) ?: return@withTransaction null
+        val copy = source.copy(id = newId(), name = "${source.name} (copy)", isActive = false, createdAt = now(), updatedAt = now())
+        dao.upsertPlan(copy)
+        dao.days(id).forEach { copyDay(it, copy.id, it.name, it.sortOrder) }
+        copy.id
+    }
+
+    private suspend fun copyDay(day: PlanDayEntity, planId: String, name: String, order: Int) {
+        val copy = day.copy(id = newId(), planId = planId, name = name, sortOrder = order, createdAt = now(), updatedAt = now())
+        dao.upsertDays(listOf(copy))
+        dao.upsertExercises(dao.dayExercises(day.id).map { it.copy(id = newId(), planDayId = copy.id, createdAt = now(), updatedAt = now()) })
+    }
+
+    suspend fun addDay(planId: String, name: String): String = db.withTransaction {
+        val order = (dao.days(planId).maxOfOrNull { it.sortOrder } ?: -1) + 1
+        val day = PlanDayEntity(planId = planId, name = name.trim(), sortOrder = order, createdAt = now(), updatedAt = now())
+        dao.upsertDays(listOf(day))
+        day.id
+    }
+
+    suspend fun editDay(id: String, name: String, note: String) = db.withTransaction {
+        dao.day(id)?.let {
+            dao.upsertDays(listOf(it.copy(name = name.trim().ifEmpty { it.name }, note = note.trim().ifEmpty { null }, updatedAt = now())))
+        }
+    }
+
+    suspend fun duplicateDay(id: String) = db.withTransaction {
+        dao.day(id)?.let { copyDay(it, it.planId, "${it.name} (copy)", (dao.days(it.planId).maxOfOrNull { d -> d.sortOrder } ?: 0) + 1) }
+    }
+
+    suspend fun setDayDeleted(id: String, deleted: Boolean) = db.withTransaction {
+        dao.day(id)?.let { dao.upsertDays(listOf(it.copy(deletedAt = if (deleted) now() else null, updatedAt = now()))) }
+    }
+
+    suspend fun reorderDays(planId: String, ids: List<String>) = db.withTransaction {
+        val byId = dao.days(planId).associateBy { it.id }
+        dao.upsertDays(ids.mapNotNull { byId[it] }.mapIndexed { i, day -> day.copy(sortOrder = i, updatedAt = now()) })
+    }
+
+    suspend fun addExercises(dayId: String, exerciseIds: List<String>) = db.withTransaction {
+        val start = (dao.dayExercises(dayId).maxOfOrNull { it.sortOrder } ?: -1) + 1
+        dao.upsertExercises(
+            exerciseIds.mapIndexed { i, id ->
+                PlanDayExerciseEntity(
+                    planDayId = dayId, exerciseId = id, sortOrder = start + i,
+                    targetSets = 3, targetRepMin = 8, targetRepMax = 12, createdAt = now(), updatedAt = now(),
+                )
+            },
+        )
+    }
+
+    suspend fun editExercise(id: String, edit: (PlanDayExerciseEntity) -> PlanDayExerciseEntity) = db.withTransaction {
+        dao.dayExercise(id)?.let { dao.upsertExercises(listOf(edit(it).copy(updatedAt = now()))) }
+    }
+
+    suspend fun reorderExercises(dayId: String, ids: List<String>) = db.withTransaction {
+        val byId = dao.dayExercises(dayId).associateBy { it.id }
+        dao.upsertExercises(ids.mapNotNull { byId[it] }.mapIndexed { i, row -> row.copy(sortOrder = i, updatedAt = now()) })
+    }
+
+    suspend fun supersetWithNext(dayId: String, id: String) = db.withTransaction {
+        val rows = dao.dayExercises(dayId)
+        val index = rows.indexOfFirst { it.id == id }
+        val next = rows.getOrNull(index + 1) ?: return@withTransaction
+        val group = rows[index].supersetGroup ?: next.supersetGroup ?: ((rows.mapNotNull { it.supersetGroup }.maxOrNull() ?: 0) + 1)
+        dao.upsertExercises(listOf(rows[index], next).map { it.copy(supersetGroup = group, updatedAt = now()) })
+    }
+
+    suspend fun leaveSuperset(dayId: String, id: String) = db.withTransaction {
+        editExercise(id) { it.copy(supersetGroup = null) }
+        val lonely = dao.dayExercises(dayId).filter { it.supersetGroup != null }.groupBy { it.supersetGroup }.values.filter { it.size == 1 }.flatten()
+        dao.upsertExercises(lonely.map { it.copy(supersetGroup = null, updatedAt = now()) })
+    }
+}
