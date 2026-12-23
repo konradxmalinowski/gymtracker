@@ -15,6 +15,8 @@ Offline workout log for Android. Plans, sets, rest timer, records, body measurem
 - Body weight, measurements and progress photos with side-by-side comparison
 - Daily goals and reminders you can answer from the notification
 - Weekly automatic backup, ZIP or JSON backup and import, CSV export
+- Import of workouts from Strong and Hevy
+- Optional lock with a fingerprint, face or the phone's screen lock
 - Home screen widget, optional Health Connect sync
 - Updates from inside the app, with a daily check you can switch off
 - English and Polish, light and dark theme, kilograms or pounds
@@ -32,9 +34,9 @@ Uninstalling deletes the old app's data, so check that the backup file is somewh
 You need JDK 17 or newer and the Android SDK (platform 37).
 
 ```bash
-./gradlew installDebug                 # build and install on a connected device
+./gradlew installDebug                 # build and install, next to an official release
 ./gradlew testDebugUnitTest            # unit tests
-./gradlew connectedDebugAndroidTest    # database and backup tests, needs a device
+./gradlew connectedDebugAndroidTest    # data and screen tests, needs a device
 ./gradlew lintDebug
 ./gradlew assembleRelease
 ```

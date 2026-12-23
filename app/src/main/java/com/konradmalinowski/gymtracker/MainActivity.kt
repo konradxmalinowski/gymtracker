@@ -20,6 +20,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
@@ -46,8 +47,10 @@ import com.konradmalinowski.gymtracker.notifications.EXTRA_DESTINATION
 import com.konradmalinowski.gymtracker.notifications.ReminderScheduler
 import com.konradmalinowski.gymtracker.ui.GymApp
 import com.konradmalinowski.gymtracker.ui.Messenger
-import com.konradmalinowski.gymtracker.ui.asState
 import com.konradmalinowski.gymtracker.ui.components.Empty
+import com.konradmalinowski.gymtracker.ui.lock.AppLock
+import com.konradmalinowski.gymtracker.ui.lock.LockScreen
+import com.konradmalinowski.gymtracker.ui.lock.hideFromRecents
 import com.konradmalinowski.gymtracker.ui.onboarding.OnboardingScreen
 import com.konradmalinowski.gymtracker.ui.theme.GymTheme
 import com.konradmalinowski.gymtracker.ui.theme.isDark
@@ -60,7 +63,9 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.launch
 
@@ -89,7 +94,8 @@ class MainViewModel @Inject constructor(
     val destination = MutableStateFlow<String?>(null)
     val ui = combine(settings.settings, startup, profiles.profile, workouts.active) { settings, startup, profile, active ->
         MainUi(settings, startup, profile != null, active)
-    }.asState()
+        // The splash screen waits for this before anything on screen could subscribe to it.
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
     private var background: Job? = null
 
@@ -165,12 +171,17 @@ class MainActivity : ComponentActivity() {
                 val style = if (dark) SystemBarStyle.dark(Color.TRANSPARENT) else SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT)
                 enableEdgeToEdge(style, style)
             }
+            val locked = ui.settings.appLock && !AppLock.open
+            val places = rememberSaveableStateHolder()
+            LaunchedEffect(ui.settings.appLock) { hideFromRecents(ui.settings.appLock) }
             GymTheme(ui.settings) {
                 when {
                     ui.startup == Startup.FAILED -> StartupFailed(vm::start)
                     ui.startup == Startup.WORKING -> Surface(Modifier.fillMaxSize()) {}
                     !ui.hasProfile -> OnboardingScreen(hiltViewModel())
-                    else -> GymApp(vm, ui.active)
+                    // The place in the app survives a lock, while its open dialogs leave the screen.
+                    locked -> LockScreen()
+                    else -> places.SaveableStateProvider("app") { GymApp(vm, ui.active) }
                 }
             }
         }
@@ -180,8 +191,14 @@ class MainActivity : ComponentActivity() {
 
     override fun onStart() {
         super.onStart()
+        AppLock.onReturn()
         vm.syncHealth()
         vm.checkForUpdate()
+    }
+
+    override fun onStop() {
+        super.onStop()
+        if (!isChangingConfigurations) AppLock.onLeave()
     }
 
     override fun onNewIntent(intent: Intent) {

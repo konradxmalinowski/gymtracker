@@ -250,6 +250,37 @@ class DataTest {
     }
 
     @Test
+    fun workoutsFromHevyArrive() = runBlocking {
+        seed()
+        val csv = """title,start_time,end_time,description,exercise_title,superset_id,exercise_notes,set_index,set_type,weight_kg,reps,distance_km,duration_seconds,rpe
+Push,"28 Mar 2025, 17:29","28 Mar 2025, 18:34",Felt strong,Bench Press (Barbell),0,Pause,0,warmup,40,10,,,
+Push,"28 Mar 2025, 17:29","28 Mar 2025, 18:34",Felt strong,Bench Press (Barbell),0,Pause,1,normal,82.5,5,,,8.5
+Push,"28 Mar 2025, 17:29","28 Mar 2025, 18:34",Felt strong,Handstand On Unicycle,0,,0,normal,,,,45,
+"""
+        assertEquals(1, transfer.importCsv(csv))
+        assertEquals("the same file adds nothing twice", 0, transfer.importCsv(csv))
+        val session = db.openHelper.readableDatabase.query("SELECT * FROM workout_session").rows().single()
+        assertEquals(65 * 60_000L, session["finished_at"] as Long - session["started_at"] as Long)
+        assertEquals("Felt strong", session["notes"])
+        assertEquals("the warm-up stays out of volume", 412.5, session["total_volume_kg"] as Double, 0.0)
+        assertEquals("the bench press is the library's own", 1L, count("exercise", "catalog_slug = 'barbell-bench-press-medium-grip' AND id IN (SELECT exercise_id FROM session_exercise)"))
+        assertEquals("an unknown exercise is created", 1L, count("exercise", "source = 'custom' AND tracking_type = 'duration'"))
+        assertEquals(2L, count("session_exercise", "superset_group IS NOT NULL"))
+        assertIntact()
+    }
+
+    @Test
+    fun strongWeightsFollowTheChosenUnit() = runBlocking {
+        seed()
+        val csv = "Date,Workout Name,Duration,Exercise Name,Set Order,Weight,Reps,Distance,Seconds,Notes,Workout Notes,RPE\n2024-03-04 18:05:32,\"Push\",1h 5m,\"Bench Press (Barbell)\",1,100,8,0,0,\"\",\"\",8\n"
+        val file = File(context.filesDir, "strong.csv").apply { writeText(csv) }
+        assertTrue((transfer.open(Uri.fromFile(file)) as ImportFile.Csv).file.unitMissing)
+        assertEquals(1, transfer.importCsv(csv, WeightUnit.LB))
+        assertEquals(1L, count("workout_set", "abs(weight_kg - 45.359237) < 0.001 AND reps = 8"))
+        assertIntact()
+    }
+
+    @Test
     fun migrationFromVersionOneKeepsWorkouts() = runBlocking {
         val file = context.getDatabasePath("migration-test.db").apply { parentFile!!.mkdirs() }
         SQLiteDatabase.deleteDatabase(file)

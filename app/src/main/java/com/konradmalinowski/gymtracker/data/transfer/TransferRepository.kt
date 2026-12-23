@@ -21,6 +21,7 @@ import com.konradmalinowski.gymtracker.data.settings.DeviceKeys
 import com.konradmalinowski.gymtracker.data.settings.SettingKeys
 import com.konradmalinowski.gymtracker.data.settings.SettingsRepository
 import com.konradmalinowski.gymtracker.domain.SetType
+import com.konradmalinowski.gymtracker.domain.TrackingType
 import com.konradmalinowski.gymtracker.domain.WeightUnit
 import com.konradmalinowski.gymtracker.domain.clockTime
 import com.konradmalinowski.gymtracker.domain.estimateOneRm
@@ -44,7 +45,7 @@ data class ImportCount(val label: String, val create: Int, val update: Int, val 
 /** A file the person picked: either a backup or a table of workouts. */
 sealed interface ImportFile {
     data class Backup(val bundle: Bundle) : ImportFile
-    data class Csv(val text: String) : ImportFile
+    data class Csv(val text: String, val file: CsvFile) : ImportFile
 }
 
 data class ImportPreview(val counts: List<ImportCount>, val warnings: List<String>, val exportedAt: Long?)
@@ -143,7 +144,7 @@ class TransferRepository @Inject constructor(
             } else {
                 it.readBytes().decodeToString()
             }
-            if (text.trimStart('\uFEFF', ' ', '\n', '\r', '\t').startsWith("{")) ImportFile.Backup(decodeBackup(text)) else ImportFile.Csv(text)
+            if (text.trimStart('\uFEFF', ' ', '\n', '\r', '\t').startsWith("{")) ImportFile.Backup(decodeBackup(text)) else ImportFile.Csv(text, readCsv(text))
         }
     }
 
@@ -330,8 +331,8 @@ class TransferRepository @Inject constructor(
     }
 
     /** Returns how many workouts were added. Workouts already on the phone are left alone. */
-    suspend fun importCsv(text: String): Int = withContext(Dispatchers.IO) {
-        val groups = groupCsv(text)
+    suspend fun importCsv(text: String, unit: WeightUnit = WeightUnit.KG): Int = withContext(Dispatchers.IO) {
+        val file = readCsv(text, unit)
         val added = db.withTransaction {
             val all = (db.exercises().catalog() + db.exercises().all()).distinctBy { it.id }
             val byId = all.associateBy { it.id }.toMutableMap()
@@ -339,20 +340,40 @@ class TransferRepository @Inject constructor(
             val byName = all.associateBy { it.nameEn.fold() }.toMutableMap()
             val now = System.currentTimeMillis()
 
+            val foreign = file.source != CsvSource.GYMTRACKER
+            val matcher = if (foreign) ExerciseMatcher(all) else null
+            val tracking = if (foreign) file.workouts.flatMap { it.rows }.groupBy({ it.getValue("exercise").fold() }).mapValues { trackingOf(it.value) } else emptyMap()
+
             suspend fun exerciseFor(row: Map<String, String>): ExerciseEntity {
                 val name = row.getValue("exercise")
                 return bySlug[row["exercise_slug"]] ?: byId[row["exercise_id"]] ?: byName[name.fold()]
-                    ?: ExerciseEntity(source = "custom", nameEn = name, nameSearch = name.fold(), createdAt = now, updatedAt = now).also {
+                    ?: matcher?.find(name)?.also { byName[name.fold()] = it }
+                    ?: ExerciseEntity(
+                        source = "custom", nameEn = name, nameSearch = name.fold(), createdAt = now, updatedAt = now,
+                        equipmentSlug = if (foreign) equipmentIn(name) else null, trackingType = (tracking[name.fold()] ?: TrackingType.WEIGHT_REPS).key,
+                    ).also {
                         db.exercises().upsert(listOf(it))
                         byId[it.id] = it
                         byName[name.fold()] = it
                     }
             }
 
-            groups.count { group -> importCsvWorkout(group, now, ::exerciseFor) }
+            file.workouts.count { group -> importCsvWorkout(group, now, ::exerciseFor) }
         }
         recompute()
         added
+    }
+
+    /** What to ask for next time follows from what was written down so far. */
+    private fun trackingOf(rows: List<Map<String, String>>): TrackingType {
+        fun has(key: String) = rows.any { key in it }
+        val weight = has("weight_kg") || has("weight_lb")
+        return when {
+            has("distance_m") -> TrackingType.DISTANCE_DURATION
+            has("duration_seconds") && !has("reps") -> if (weight) TrackingType.WEIGHTED_DURATION else TrackingType.DURATION
+            weight || !has("reps") -> TrackingType.WEIGHT_REPS
+            else -> TrackingType.BODYWEIGHT_REPS
+        }
     }
 
     private suspend fun importCsvWorkout(group: CsvWorkout, now: Long, exerciseFor: suspend (Map<String, String>) -> ExerciseEntity): Boolean {
@@ -364,7 +385,7 @@ class TransferRepository @Inject constructor(
         fun timeOf(row: Map<String, String>) = date.atTime(runCatching { LocalTime.parse(row["time"].orEmpty()) }.getOrDefault(LocalTime.NOON)).atZone(zone).toInstant().toEpochMilli()
         val times = group.rows.map(::timeOf)
         val start = times.min()
-        val end = times.max()
+        val end = maxOf(times.max(), start + (group.durationSeconds ?: 0) * 1000L)
         val session = SessionEntity(
             id = group.sessionId ?: newId(),
             title = first["session_title"]?.ifEmpty { null } ?: tr("Imported workout", "Zaimportowany trening"),
@@ -378,25 +399,26 @@ class TransferRepository @Inject constructor(
         dao.insertSession(session)
         val entries = linkedMapOf<String, SessionExerciseEntity>()
         val lastParent = mutableMapOf<String, SetEntity>()
+        val notes = group.rows.groupBy({ it.getValue("exercise") }, { it["exercise_note"].orEmpty() }).mapValues { (_, texts) -> texts.filter { it.isNotEmpty() }.distinct().joinToString("\n") }
         val sets = group.rows.mapIndexed { index, row ->
             val exercise = exerciseFor(row)
             val entry = entries.getOrPut(exercise.id) {
                 SessionExerciseEntity(
                     sessionId = session.id, exerciseId = exercise.id, exerciseNameSnapshot = exercise.nameEn,
-                    sortOrder = entries.size, createdAt = now, updatedAt = now,
+                    sortOrder = entries.size, supersetGroup = row["superset"]?.toIntOrNull(), note = notes[row["exercise"]]?.ifEmpty { null }, createdAt = now, updatedAt = now,
                 )
             }
             val type = SetType.of(row["set_type"].orEmpty())
             val parent = lastParent[entry.id].takeIf { type == SetType.DROP }
-            val weight = row["weight_kg"]?.toDoubleOrNull() ?: row["weight_lb"]?.toDoubleOrNull()?.let { WeightUnit.LB.toKg(it) }
+            val weight = row["weight_kg"]?.let(::csvNumber) ?: row["weight_lb"]?.let(::csvNumber)?.let { WeightUnit.LB.toKg(it) }
             val at = times[index] + index
             SetEntity(
                 sessionExerciseId = entry.id, sessionId = session.id, exerciseId = exercise.id,
                 setIndex = parent?.setIndex ?: ((lastParent[entry.id]?.setIndex ?: -1) + 1),
                 setType = if (type == SetType.DROP && parent == null) SetType.NORMAL.key else type.key,
-                parentSetId = parent?.id, weightKg = weight, reps = row["reps"]?.toDoubleOrNull()?.toInt(),
-                durationSeconds = row["duration_seconds"]?.toDoubleOrNull()?.toInt(), distanceM = row["distance_m"]?.toDoubleOrNull(),
-                rpe = row["rpe"]?.toDoubleOrNull(), isCompleted = true, completedAt = at, performedAt = at,
+                parentSetId = parent?.id, weightKg = weight, reps = row["reps"]?.let(::csvNumber)?.toInt(),
+                durationSeconds = row["duration_seconds"]?.let(::csvNumber)?.toInt(), distanceM = row["distance_m"]?.let(::csvNumber),
+                rpe = row["rpe"]?.let(::csvNumber), isCompleted = true, completedAt = at, performedAt = at,
                 note = row["set_note"]?.ifEmpty { null }, createdAt = now + index, updatedAt = now,
             ).also { if (parent == null) lastParent[entry.id] = it }
         }

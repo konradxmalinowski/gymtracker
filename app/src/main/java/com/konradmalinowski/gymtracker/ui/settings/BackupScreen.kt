@@ -12,11 +12,13 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -39,18 +41,19 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.konradmalinowski.gymtracker.data.transfer.AutoBackup
 import com.konradmalinowski.gymtracker.data.transfer.Bundle
+import com.konradmalinowski.gymtracker.data.transfer.CsvFile
 import com.konradmalinowski.gymtracker.data.transfer.ImportFile
 import com.konradmalinowski.gymtracker.data.transfer.ImportPreview
 import com.konradmalinowski.gymtracker.data.transfer.InvalidBackupException
 import com.konradmalinowski.gymtracker.data.transfer.TransferRepository
 import com.konradmalinowski.gymtracker.domain.Noun
+import com.konradmalinowski.gymtracker.domain.WeightUnit
 import com.konradmalinowski.gymtracker.domain.count
 import com.konradmalinowski.gymtracker.domain.short
 import com.konradmalinowski.gymtracker.domain.toLocalDate
 import com.konradmalinowski.gymtracker.domain.tr
 import com.konradmalinowski.gymtracker.notifications.ReminderScheduler
 import com.konradmalinowski.gymtracker.ui.Messenger
-import com.konradmalinowski.gymtracker.ui.components.Confirm
 import com.konradmalinowski.gymtracker.ui.components.Entry
 import com.konradmalinowski.gymtracker.ui.components.Field
 import com.konradmalinowski.gymtracker.ui.components.GUTTER
@@ -70,7 +73,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 /** What the import section shows. The parsed file stays here, it is too large for saved state. */
-data class ImportUi(val busy: Boolean = false, val error: String? = null, val bundle: Bundle? = null, val replace: Boolean = false, val preview: ImportPreview? = null, val csv: String? = null, val warnings: List<String> = emptyList())
+data class ImportUi(val busy: Boolean = false, val error: String? = null, val bundle: Bundle? = null, val replace: Boolean = false, val preview: ImportPreview? = null, val csv: ImportFile.Csv? = null, val warnings: List<String> = emptyList())
 
 enum class ExportKind { ZIP, JSON, CSV }
 
@@ -106,7 +109,7 @@ class BackupViewModel @Inject constructor(private val transfer: TransferReposito
     fun open(uri: Uri) = work {
         when (val file = transfer.open(uri)) {
             is ImportFile.Backup -> ImportUi(bundle = file.bundle, preview = transfer.preview(file.bundle, false))
-            is ImportFile.Csv -> ImportUi(csv = file.text)
+            is ImportFile.Csv -> ImportUi(csv = file)
         }
     }
 
@@ -129,13 +132,14 @@ class BackupViewModel @Inject constructor(private val transfer: TransferReposito
         work { ImportUi(bundle = bundle, replace = replace, preview = transfer.preview(bundle, replace)) }
     }
 
-    fun import() {
+    /** [unit] counts only when the file names none. */
+    fun import(unit: WeightUnit = WeightUnit.KG) {
         val current = state.value
         work {
             val warnings = when {
                 current.bundle != null -> transfer.import(current.bundle, current.replace).also { messenger.show(tr("Import finished", "Import zakończony")) }
                 current.csv != null -> {
-                    val added = transfer.importCsv(current.csv)
+                    val added = transfer.importCsv(current.csv.text, unit)
                     messenger.show(if (added == 0) tr("Nothing new, these workouts are already here", "Nic nowego, te treningi już tu są") else tr("${count(added, Noun.WORKOUT)} imported", "Zaimportowano: ${count(added, Noun.WORKOUT)}"))
                     emptyList()
                 }
@@ -190,13 +194,42 @@ fun BackupScreen(vm: BackupViewModel, onBack: () -> Unit) {
             Rule(GUTTER)
             Entry(tr("Workouts (CSV)", "Treningi (CSV)"), supporting = tr("One row per set, for a spreadsheet.", "Jeden wiersz na serię, do arkusza kalkulacyjnego."), onClick = { if (!ui.busy) csv.launch("gymtracker-workouts-$today.csv") })
             Box(Modifier.onGloballyPositioned { importTop = it.positionInParent().y.toInt() }) { Section(tr("Import", "Import")) }
-            Entry(tr("Choose a file", "Wybierz plik"), supporting = tr("A GymTracker backup (ZIP or JSON) or a CSV of workouts. You see what changes before anything is saved.", "Kopia GymTrackera (ZIP lub JSON) albo plik CSV z treningami. Przed zapisem zobaczysz, co się zmieni."), onClick = { if (!ui.busy) open.launch(arrayOf("application/zip", "application/x-zip-compressed", "application/json", "text/*", "application/octet-stream", "application/vnd.ms-excel")) })
+            Entry(tr("Choose a file", "Wybierz plik"), supporting = tr("A GymTracker backup (ZIP or JSON), or workouts from Strong, Hevy or a spreadsheet (CSV). Nothing is saved until you confirm.", "Kopia GymTrackera (ZIP lub JSON) albo treningi ze Strong, Hevy lub arkusza (CSV). Nic się nie zapisze bez Twojej zgody."), onClick = { if (!ui.busy) open.launch(arrayOf("application/zip", "application/x-zip-compressed", "application/json", "text/*", "application/octet-stream", "application/vnd.ms-excel")) })
             ui.error?.let { Text(it, Modifier.padding(horizontal = GUTTER, vertical = 8.dp).semantics { liveRegion = LiveRegionMode.Polite }, color = MaterialTheme.colorScheme.error) }
             Warnings(ui.warnings)
             if (ui.preview != null) Preview(ui, vm)
         }
     }
-    if (ui.csv != null) Confirm(tr("Import these workouts?", "Zaimportować te treningi?"), tr("Workouts that are already here are skipped. Exercises the library does not have are created.", "Treningi, które już tu są, zostaną pominięte. Brakujące ćwiczenia zostaną utworzone."), tr("Import", "Import"), { if (!ui.busy) vm.cancel() }, destructive = false) { vm.import() }
+    ui.csv?.let { CsvDialog(it.file, settings.weightUnit, { if (!ui.busy) vm.cancel() }, vm::import) }
+}
+
+@Composable
+private fun CsvDialog(file: CsvFile, ownUnit: WeightUnit, onDismiss: () -> Unit, onImport: (WeightUnit) -> Unit) {
+    var unit by rememberSaveable { mutableStateOf(ownUnit) }
+    val days = remember(file) { file.workouts.mapNotNull { runCatching { LocalDate.parse(it.rows.first()["date"]) }.getOrNull() } }
+    val first = days.minOrNull()?.short()
+    val last = days.maxOrNull()?.short()
+    val found = count(file.workouts.size, Noun.WORKOUT) + when (first) {
+        null -> ""
+        last -> ", $first"
+        else -> tr(", $first to $last", ", od $first do $last")
+    }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(tr("Import these workouts?", "Zaimportować te treningi?")) },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState()), Arrangement.spacedBy(12.dp)) {
+                Text("${file.source.label}: $found.")
+                Text(tr("Workouts that are already here are skipped. Exercises the library does not have are created.", "Treningi, które już tu są, zostaną pominięte. Brakujące ćwiczenia zostaną utworzone."))
+                if (file.unitMissing) {
+                    Text(tr("The file does not say which unit its weights are in. Pick the one you used there:", "Plik nie podaje jednostki ciężaru. Wybierz tę, której tam używasz:"))
+                    Segments(WeightUnit.entries, unit, { it.label }) { unit = it }
+                }
+            }
+        },
+        confirmButton = { TextButton({ onImport(unit) }) { Text(tr("Import", "Importuj")) } },
+        dismissButton = { TextButton(onDismiss) { Text(tr("Cancel", "Anuluj")) } },
+    )
 }
 
 @Composable

@@ -68,6 +68,9 @@ import com.konradmalinowski.gymtracker.ui.components.decimalKeyboard
 import com.konradmalinowski.gymtracker.ui.components.plusBottom
 import com.konradmalinowski.gymtracker.ui.goals.ExactAlarmNotice
 import com.konradmalinowski.gymtracker.ui.goals.NotificationNotice
+import com.konradmalinowski.gymtracker.ui.lock.AppLock
+import com.konradmalinowski.gymtracker.ui.lock.hasScreenLock
+import com.konradmalinowski.gymtracker.ui.lock.rememberOwnerCheck
 import com.konradmalinowski.gymtracker.ui.theme.LocalSettings
 import com.konradmalinowski.gymtracker.ui.theme.Numerals
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -203,6 +206,17 @@ fun SettingsScreen(vm: SettingsViewModel, onBack: () -> Unit, openBackup: () -> 
 
             Section(tr("Data", "Dane"))
             Entry(tr("Backup and import", "Kopia i import"), supporting = tr("Copies, export and moving to another phone", "Kopie, eksport i przenoszenie na inny telefon"), onClick = openBackup)
+            val secured = context.hasScreenLock()
+            val switchLock = rememberOwnerCheck {
+                AppLock.unlock()
+                vm.set(DeviceKeys.APP_LOCK, !settings.appLock)
+            }
+            SwitchEntry(
+                tr("Lock the app", "Blokuj aplikację"), settings.appLock && secured,
+                if (secured) tr("Asks for your fingerprint, face or screen lock on opening and after 5 minutes away", "Prosi o odcisk palca, twarz lub blokadę ekranu przy otwarciu i po 5 minutach poza aplikacją")
+                else tr("Set a screen lock on the phone first", "Najpierw ustaw blokadę ekranu w telefonie"),
+                enabled = secured,
+            ) { switchLock() }
             Section(tr("About", "O aplikacji"))
             Entry(tr("Updates", "Aktualizacje"), supporting = tr("Check for a new version and install it", "Sprawdź i zainstaluj nową wersję"), onClick = openUpdates)
             Entry(tr("Exercise sources", "Źródła ćwiczeń"), supporting = tr("Who made the library, and its licences", "Autorzy bazy ćwiczeń i licencje"), onClick = { dialog = "sources" })

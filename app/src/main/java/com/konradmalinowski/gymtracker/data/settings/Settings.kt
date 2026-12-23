@@ -66,6 +66,7 @@ object DeviceKeys {
     const val HEALTH_WEIGHT = "device.healthReadWeight"
     const val HEALTH_LAST_WRITE = "device.healthLastWrite"
     const val HEALTH_DELETED = "device.healthDeleted"
+    const val APP_LOCK = "device.appLock"
     const val UPDATE_AUTO = "device.updateAuto"
     const val UPDATE_CHECKED = "device.updateChecked"
     const val UPDATE_FOUND = "device.updateFound"
@@ -107,6 +108,7 @@ data class Settings(
     val backupFailed: Boolean = false,
     val healthWrite: Boolean = false,
     val healthWeight: Boolean = false,
+    val appLock: Boolean = false,
     val updateAuto: Boolean = true,
     val updateChecked: LocalDate? = null,
 )
@@ -155,6 +157,7 @@ fun settingsFrom(raw: Map<String, String>): Settings {
         backupFailed = bool(DeviceKeys.BACKUP_FAILED, false),
         healthWrite = bool(DeviceKeys.HEALTH_WRITE, false),
         healthWeight = bool(DeviceKeys.HEALTH_WEIGHT, false),
+        appLock = bool(DeviceKeys.APP_LOCK, false),
         updateAuto = bool(DeviceKeys.UPDATE_AUTO, true),
         updateChecked = text(DeviceKeys.UPDATE_CHECKED)?.let { runCatching { LocalDate.parse(it) }.getOrNull() },
     )
