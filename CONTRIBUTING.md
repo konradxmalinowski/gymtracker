@@ -20,16 +20,16 @@ cd gymtracker
 ./gradlew installDebug
 ```
 
-No keys or secrets are needed. A debug build cannot be installed over an official release, because the signing keys differ. Do not uninstall an official release that holds your real workouts without a backup.
+No keys or secrets are needed. A debug build is a separate app (`com.konradmalinowski.gymtracker.debug`) with its own data, so it can sit next to an official release without touching your workouts.
 
 ## Before a pull request
 
 ```bash
-./gradlew assembleDebug testDebugUnitTest lintDebug   # the same as CI
-./gradlew connectedDebugAndroidTest                   # for database or backup changes
+./gradlew assembleDebug testDebugUnitTest lintDebug
+./gradlew connectedDebugAndroidTest                   # data and screen tests, needs a device or an emulator
 ```
 
-`connectedDebugAndroidTest` removes the app and its data from the connected device when it finishes. Use an emulator.
+CI runs both, and a pull request can be merged only when both pass. The device tests remove the debug app and its data when they finish.
 
 - Read [CLAUDE.md](CLAUDE.md) first. It is short, and it lists the code layout and the rules that are easy to break: units, soft deletion, migrations and the backup format.
 - Write texts in both languages with `tr("English", "Polski")`. If you do not speak Polish, say so in the pull request and leave the English text in both places.
@@ -48,5 +48,5 @@ Change `applicationId` in `app/build.gradle.kts`, and the repository address in 
 ## Releases (maintainer)
 
 1. Raise `versionCode` and `versionName`, and date the entry in `CHANGELOG.md`.
-2. Run the checks above, then `./gradlew assembleRelease` with the release key in `keystore.properties`.
-3. Merge, then publish a GitHub release with the tag `vX.Y.Z` and exactly one APK. Installed apps find it on their own.
+2. Merge, and wait for CI to pass on `main`.
+3. Run `tools/release.sh` on `main`, with the release key in `keystore.properties`. It checks the version, the CI result and the signature, then publishes the release with notes from `CHANGELOG.md`. Add `--dry-run` to see the result without publishing. Installed apps find the new version on their own.
