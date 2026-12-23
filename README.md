@@ -1,19 +1,20 @@
 # GymTracker
 
-Offline workout log for Android. Plans, sets, rest timer, records, body measurements, daily goals and reminders. No account, no server, no internet permission: everything stays on the phone.
+Offline workout log for Android. Plans, sets, rest timer, records, body measurements, daily goals and reminders. No account and no server: your data stays on the phone. The app goes online only to look for its own updates.
 
 **[Download the latest APK](https://github.com/konradxmalinowski/gymtracker/releases/latest)** (Android 8.0 or newer)
 
 ## What it does
 
 - Workouts from a plan or from scratch, with last time's values, a suggested next step, supersets, warm-up and drop sets, plate calculator, stopwatch and a rest timer that keeps running in the background
-- Exercise library with pictures, search and filters, plus your own exercises
+- Library of 2791 exercises with search and filters, 873 of them with pictures, plus your own exercises
 - Training plans split into days with their own weekdays, ready-made plans, deload weeks, and plans shared as a file
 - Records, estimated one-rep max, volume charts, weekly sets per muscle, goals and a workout calendar
 - Body weight, measurements and progress photos with side-by-side comparison
 - Daily goals and reminders you can answer from the notification
 - Weekly automatic backup, ZIP or JSON backup and import, CSV export
 - Home screen widget, optional Health Connect sync
+- Updates from inside the app, with a daily check you can switch off
 - English and Polish, light and dark theme, kilograms or pounds
 
 ## Updating from the Expo version (1.x)
@@ -50,3 +51,7 @@ Without that file the release build uses the debug key. It runs, but it cannot u
 ## Stack
 
 Kotlin, Jetpack Compose with Material 3, Room, DataStore, Navigation Compose, Hilt, Coroutines. [CLAUDE.md](CLAUDE.md) describes how the code is laid out. `docs/`, `plans/` and `reports/` are the history of the earlier Expo app and do not describe this code.
+
+## Exercise data
+
+The library merges six open databases. Sources, authors and licences are in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md), and [tools/catalog](tools/catalog/README.md) explains how to rebuild it. `exercises.catalog.json` and `exercises.notes.pl.json` are shared under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).

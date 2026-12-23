@@ -205,8 +205,10 @@ fun ExerciseScreen(vm: ExerciseViewModel, onBack: () -> Unit, onEdit: (String) -
                 }
             }
             val steps = decodeList(exercise.instructions)
-            if (steps.isNotEmpty()) {
+            val intro = tr("", ui.polishNote.orEmpty())
+            if (steps.isNotEmpty() || intro.isNotEmpty()) {
                 item(key = "steps-title") { Section(tr("How to do it", "Jak wykonać")) }
+                if (intro.isNotEmpty()) item(key = "intro") { Text(intro, Modifier.padding(horizontal = GUTTER, vertical = 6.dp), style = MaterialTheme.typography.bodyLarge) }
                 itemsIndexed(steps, key = { i, _ -> "step-$i" }) { i, step ->
                     Row(Modifier.padding(horizontal = GUTTER, vertical = 6.dp), Arrangement.spacedBy(12.dp)) {
                         Text("${i + 1}", Modifier.width(24.dp), style = Numerals.medium, color = MaterialTheme.colorScheme.primary)

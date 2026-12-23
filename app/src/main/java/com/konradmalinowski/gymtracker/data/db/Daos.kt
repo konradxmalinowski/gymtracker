@@ -58,6 +58,9 @@ interface ExerciseDao {
     @Query("SELECT * FROM exercise WHERE source = 'catalog'")
     suspend fun catalog(): List<ExerciseEntity>
 
+    @Query("SELECT COUNT(*) FROM exercise WHERE source = 'catalog'")
+    suspend fun catalogSize(): Int
+
     @Query("SELECT * FROM exercise WHERE deleted_at IS NULL")
     suspend fun all(): List<ExerciseEntity>
 
@@ -559,8 +562,8 @@ interface GoalDao {
 
     @Upsert suspend fun upsertReminder(row: ReminderEntity)
 
-    @Query("UPDATE daily_reminder SET goal_id = NULL, updated_at = :now WHERE goal_id = :goalId")
-    suspend fun detachReminders(goalId: String, now: Long)
+    @Query("SELECT * FROM daily_reminder WHERE goal_id = :goalId AND deleted_at IS NULL ORDER BY created_at")
+    suspend fun remindersOf(goalId: String): List<ReminderEntity>
 
     @Query("SELECT * FROM daily_reminder_response WHERE local_date >= :from")
     fun observeResponses(from: String): Flow<List<ReminderResponseEntity>>

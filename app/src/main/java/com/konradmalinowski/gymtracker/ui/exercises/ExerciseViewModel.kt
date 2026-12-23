@@ -9,6 +9,7 @@ import com.konradmalinowski.gymtracker.data.db.ExerciseVideoEntity
 import com.konradmalinowski.gymtracker.data.db.RecordEntity
 import com.konradmalinowski.gymtracker.data.db.WorkingSetView
 import com.konradmalinowski.gymtracker.data.repo.CustomExercise
+import com.konradmalinowski.gymtracker.data.repo.ExerciseNotes
 import com.konradmalinowski.gymtracker.data.repo.ExerciseRepository
 import com.konradmalinowski.gymtracker.data.repo.RecordRepository
 import com.konradmalinowski.gymtracker.data.repo.TargetRepository
@@ -37,6 +38,7 @@ data class ExerciseUi(
     val records: List<RecordEntity>,
     /** In the unit of the exercise's main measure: kilograms, reps or seconds. */
     val goal: Double? = null,
+    val polishNote: String? = null,
 ) {
     val name get() = personal?.displayNameOverride ?: exercise.title
     val tracking get() = TrackingType.of(exercise.trackingType)
@@ -48,12 +50,13 @@ class ExerciseViewModel @Inject constructor(
     private val repo: ExerciseRepository,
     records: RecordRepository,
     private val targets: TargetRepository,
+    private val notes: ExerciseNotes,
     private val messenger: Messenger,
 ) : ViewModel() {
     private val id: String = checkNotNull(handle["exerciseId"])
     val ui = combine(
         combine(repo.exercise(id), repo.userData(id), repo.muscles(id), repo.videos(id)) { exercise, personal, muscles, videos ->
-            exercise?.let { ExerciseUi(it, personal, muscles, videos, emptyList(), emptyList()) }
+            exercise?.let { ExerciseUi(it, personal, muscles, videos, emptyList(), emptyList(), polishNote = it.catalogSlug?.let { slug -> notes.polish(slug) }) }
         },
         repo.workingSets(id), records.forExercise(id), targets.forExercise(id),
     ) { base, sets, found, goal ->

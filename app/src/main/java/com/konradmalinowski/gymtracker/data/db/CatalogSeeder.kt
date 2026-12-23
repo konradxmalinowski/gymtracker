@@ -44,7 +44,7 @@ class CatalogSeeder @Inject constructor(
 ) {
     @OptIn(ExperimentalSerializationApi::class)
     suspend fun seedIfNeeded() {
-        if (settings.internalValue(VERSION_KEY) == BUNDLED_VERSION && db.exercises().catalog().isNotEmpty()) return
+        if (settings.internalValue(VERSION_KEY) == BUNDLED_VERSION && db.exercises().catalogSize() > 0) return
         val json = Json { ignoreUnknownKeys = true }
         val catalog = context.assets.open("exercises.catalog.json").use { json.decodeFromStream<Catalog>(it) }
         val now = System.currentTimeMillis()
@@ -87,6 +87,6 @@ class CatalogSeeder @Inject constructor(
 
     private companion object {
         const val VERSION_KEY = "catalog.version"
-        const val BUNDLED_VERSION = "2"
+        const val BUNDLED_VERSION = "3"
     }
 }
