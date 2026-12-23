@@ -27,7 +27,7 @@ Nothing here blocks moving forward.
 
 ### [SEC-003] Untracked personal planning notes (`Cel funkcji.md`, `examples.txt`) sitting in the repo root - LOW
 **Category**: Sensitive Data Exposure
-**Location**: `/Users/konrad.malinowski/Desktop/GymTracker/Cel funkcji.md`, `/Users/konrad.malinowski/Desktop/GymTracker/examples.txt`
+**Location**: `Cel funkcji.md`, `examples.txt`
 **Reproduction**: Both files are untracked (`git status --short` shows `??`), not part of this feature's diff, and contain personal-life to-do/reminder brainstorming in Polish (a future "Daily Goals & Reminders" feature spec, plus unrelated personal reminder ideas - dog walks, water intake, posture, etc.). No secrets, tokens, or credentials found in either file.
 **Impact**: Not a vulnerability in the shipped app - these files aren't imported, bundled, or referenced by any code. The only risk is accidental future `git add -A`/`git add .` committing personal notes into project history.
 **Fix**: If these aren't meant to be tracked, add them to `.gitignore` or move them outside the repo; no code change needed for this review.

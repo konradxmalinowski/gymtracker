@@ -1,0 +1,16 @@
+name: Exercise or translation
+description: A wrong name, muscle, piece of equipment or description
+labels: [exercise data]
+body:
+  - type: input
+    id: exercise
+    attributes:
+      label: Exercise name in the app
+    validations:
+      required: true
+  - type: textarea
+    id: fix
+    attributes:
+      label: What is wrong, and what should it be?
+    validations:
+      required: true

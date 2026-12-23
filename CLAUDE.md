@@ -2,7 +2,7 @@
 
 GymTracker: offline workout log, native Android (Kotlin, Compose, Material 3). One Gradle module, `app`. Package `com.konradmalinowski.gymtracker`. Versions live in `gradle/libs.versions.toml`.
 
-`docs/`, `plans/` and `reports/` belong to the Expo app that 2.0 replaced. Product background is still useful there; the architecture is not.
+`docs/expo/` belongs to the Expo app that 2.0 replaced. Product background is still useful there; the architecture is not.
 
 ## Commands
 
