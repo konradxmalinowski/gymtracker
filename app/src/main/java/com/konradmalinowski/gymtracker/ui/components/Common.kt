@@ -1,5 +1,9 @@
 package com.konradmalinowski.gymtracker.ui.components
 
+import android.content.ClipData
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -310,3 +314,10 @@ fun Swatch(color: Color, size: Dp = 12.dp) = Surface(Modifier.size(size).clip(Ma
 
 @Composable
 fun Tint(color: Color, content: @Composable () -> Unit) = CompositionLocalProvider(LocalContentColor provides color, content = content)
+
+/** Opens the system share sheet for one file of this app. */
+fun Context.shareFile(uri: Uri, type: String) {
+    val send = Intent(Intent.ACTION_SEND).setType(type).putExtra(Intent.EXTRA_STREAM, uri).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+    send.clipData = ClipData.newRawUri(null, uri)
+    startActivity(Intent.createChooser(send, null))
+}

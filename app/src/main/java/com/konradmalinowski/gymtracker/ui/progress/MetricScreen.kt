@@ -25,8 +25,10 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewModelScope
 import com.konradmalinowski.gymtracker.data.db.BodyMetricEntity
 import com.konradmalinowski.gymtracker.data.repo.BodyRepository
+import com.konradmalinowski.gymtracker.data.repo.TargetRepository
 import com.konradmalinowski.gymtracker.data.transfer.rows
 import com.konradmalinowski.gymtracker.domain.Metric
 import com.konradmalinowski.gymtracker.domain.Noun
@@ -43,13 +45,17 @@ import com.konradmalinowski.gymtracker.ui.components.Empty
 import com.konradmalinowski.gymtracker.ui.components.Entry
 import com.konradmalinowski.gymtracker.ui.components.Field
 import com.konradmalinowski.gymtracker.ui.components.GUTTER
+import com.konradmalinowski.gymtracker.ui.components.Hint
 import com.konradmalinowski.gymtracker.ui.components.Legend
 import com.konradmalinowski.gymtracker.ui.components.LineChart
 import com.konradmalinowski.gymtracker.ui.components.Loading
+import com.konradmalinowski.gymtracker.ui.components.MenuAction
+import com.konradmalinowski.gymtracker.ui.components.OverflowMenu
 import com.konradmalinowski.gymtracker.ui.components.Page
 import com.konradmalinowski.gymtracker.ui.components.Rule
 import com.konradmalinowski.gymtracker.ui.components.Section
 import com.konradmalinowski.gymtracker.ui.components.Sheet
+import com.konradmalinowski.gymtracker.ui.components.ValueDialog
 import com.konradmalinowski.gymtracker.ui.components.YearHeatmap
 import com.konradmalinowski.gymtracker.ui.components.decimalKeyboard
 import com.konradmalinowski.gymtracker.ui.components.plusBottom
@@ -58,14 +64,19 @@ import com.konradmalinowski.gymtracker.ui.theme.gym
 import dagger.hilt.android.lifecycle.HiltViewModel
 import java.time.LocalDate
 import javax.inject.Inject
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
 
 @HiltViewModel
-class MetricViewModel @Inject constructor(handle: SavedStateHandle, private val repo: BodyRepository, private val messenger: Messenger) : ViewModel() {
+class MetricViewModel @Inject constructor(handle: SavedStateHandle, private val repo: BodyRepository, private val targets: TargetRepository, private val messenger: Messenger) : ViewModel() {
     val metric = Metric.of(checkNotNull(handle["metric"])) ?: Metric.BODY_WEIGHT
     val rows = repo.metrics.map { rows -> rows.filter { it.metric == metric.key } }.asState()
 
+    val goal = targets.forMetric(metric).map { it?.value }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    fun setGoal(value: Double?) = messenger.run { targets.setForMetric(metric, value) }
     fun save(existing: BodyMetricEntity?, value: Double, date: LocalDate, note: String) = messenger.run { repo.saveMetric(existing, metric, value, date, note) }
     fun delete(id: String) = messenger.run {
         repo.setMetricDeleted(id, true)
@@ -76,12 +87,17 @@ class MetricViewModel @Inject constructor(handle: SavedStateHandle, private val 
 @Composable
 fun MetricScreen(vm: MetricViewModel, onBack: () -> Unit) {
     val state by vm.rows.collectAsStateWithLifecycle()
+    val goal by vm.goal.collectAsStateWithLifecycle()
     val settings = LocalSettings.current
     val metric = vm.metric
+    var settingGoal by rememberSaveable { mutableStateOf(false) }
     fun show(value: Double) = metric.format(value, settings.weightUnit, settings.lengthUnit)
     // "new" adds an entry, any other value is the id being edited.
     var editing by rememberSaveable { mutableStateOf<String?>(null) }
-    Page(metric.label, onBack, actions = { IconButton({ editing = "new" }) { Icon(Icons.Outlined.Add, tr("Add entry", "Dodaj wpis")) } }) { padding ->
+    Page(metric.label, onBack, actions = {
+        IconButton({ editing = "new" }) { Icon(Icons.Outlined.Add, tr("Add entry", "Dodaj wpis")) }
+        OverflowMenu(listOf(MenuAction(if (goal == null) tr("Set a goal", "Ustaw cel") else tr("Change goal", "Zmień cel")) { settingGoal = true }))
+    }) { padding ->
         val rows = state ?: return@Page Loading()
         LazyColumn(contentPadding = padding.plusBottom()) {
             if (rows.isEmpty()) {
@@ -93,7 +109,8 @@ fun MetricScreen(vm: MetricViewModel, onBack: () -> Unit) {
             } else {
                 item(key = "chart") {
                     val points = remember(rows) { rows.asReversed().map { ChartPoint(LocalDate.parse(it.localDate), it.value) } }
-                    LineChart(points, ::show, metric.label, Modifier.padding(top = 8.dp))
+                    LineChart(points, ::show, metric.label, Modifier.padding(top = 8.dp), goal)
+                    goal?.let { Hint(goalText(it, rows, ::show)) }
                 }
                 if (metric == Metric.SLEEP) item(key = "sleep") { SleepYear(rows) }
                 item(key = "title") { Section(tr("Entries", "Wpisy")) }
@@ -111,10 +128,26 @@ fun MetricScreen(vm: MetricViewModel, onBack: () -> Unit) {
             }
         }
     }
+    if (settingGoal) {
+        ValueDialog(
+            tr("Goal", "Cel"), metric.label, goal?.let { trimNumber(metric.toDisplay(it, settings.weightUnit, settings.lengthUnit), 1) }.orEmpty(),
+            metric.unit(settings.weightUnit, settings.lengthUnit), metric.toDisplay(metric.max, settings.weightUnit, settings.lengthUnit),
+            tr("Shown as a line on the chart.", "Pojawi się jako linia na wykresie."), if (goal == null) null else ({ vm.setGoal(null) }), { settingGoal = false },
+        ) { vm.setGoal(metric.toStored(it, settings.weightUnit, settings.lengthUnit)) }
+    }
     editing?.let { id ->
         val row = state?.firstOrNull { it.id == id }
         if (row != null || id == "new") EntrySheet(metric, row, { editing = null }) { value, date, note -> vm.save(row, value, date, note) }
     }
+}
+
+/** The goal can lie above or below the first entry, so reaching it depends on the side it is approached from. */
+private fun goalText(goal: Double, rows: List<BodyMetricEntity>, show: (Double) -> String): String {
+    val start = rows.last().value
+    val latest = rows.first().value
+    val reached = if (goal >= start) latest >= goal else latest <= goal
+    return if (reached) tr("Goal reached: ${show(goal)}.", "Cel osiągnięty: ${show(goal)}.")
+    else tr("Goal ${show(goal)}, ${show(kotlin.math.abs(goal - latest))} to go.", "Cel ${show(goal)}, brakuje ${show(kotlin.math.abs(goal - latest))}.")
 }
 
 @Composable

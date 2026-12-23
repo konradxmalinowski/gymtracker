@@ -1,6 +1,5 @@
 package com.konradmalinowski.gymtracker.ui.workout
 
-import android.content.Intent
 import android.graphics.Bitmap
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
@@ -21,21 +20,15 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.graphics.asAndroidBitmap
-import androidx.compose.ui.graphics.layer.drawLayer
-import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -71,17 +64,18 @@ import com.konradmalinowski.gymtracker.ui.components.Page
 import com.konradmalinowski.gymtracker.ui.components.RecordEntry
 import com.konradmalinowski.gymtracker.ui.components.Rule
 import com.konradmalinowski.gymtracker.ui.components.Section
+import com.konradmalinowski.gymtracker.ui.components.ShareImageSheet
 import com.konradmalinowski.gymtracker.ui.components.Sheet
 import com.konradmalinowski.gymtracker.ui.components.TextDialog
 import com.konradmalinowski.gymtracker.ui.components.numberKeyboard
 import com.konradmalinowski.gymtracker.ui.components.plusBottom
+import com.konradmalinowski.gymtracker.ui.components.shareFile
 import com.konradmalinowski.gymtracker.ui.components.title
 import com.konradmalinowski.gymtracker.ui.components.type
 import com.konradmalinowski.gymtracker.ui.theme.LocalSettings
 import com.konradmalinowski.gymtracker.ui.theme.Numerals
 import com.konradmalinowski.gymtracker.ui.theme.gym
 import java.time.LocalDate
-import kotlinx.coroutines.launch
 
 /** A finished workout: the summary right after training, and the history entry later on. */
 @Composable
@@ -186,11 +180,7 @@ fun SessionScreen(
     }
     if (sharing) {
         ShareSheet(detail, ui.records, { sharing = false }) { bitmap ->
-            vm.share(bitmap) { uri ->
-                val send = Intent(Intent.ACTION_SEND).setType("image/png").putExtra(Intent.EXTRA_STREAM, uri).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                send.clipData = android.content.ClipData.newRawUri(null, uri)
-                context.startActivity(Intent.createChooser(send, tr("Share workout", "Udostępnij trening")))
-            }
+            vm.share(bitmap) { context.shareFile(it, "image/png") }
             sharing = false
         }
     }
@@ -228,41 +218,24 @@ private fun LoggedSummary(item: LoggedExercise, unit: WeightUnit, onClick: () ->
 /** Shows exactly the image that will be sent. */
 @Composable
 private fun ShareSheet(detail: SessionDetail, records: List<RecordRow>, onDismiss: () -> Unit, onShare: (Bitmap) -> Unit) {
-    val layer = rememberGraphicsLayer()
-    val scope = rememberCoroutineScope()
     val unit = LocalSettings.current.weightUnit
-    Sheet(tr("Share workout", "Udostępnij trening"), onDismiss) {
-        Surface(
-            Modifier.padding(horizontal = GUTTER).fillMaxWidth().drawWithContent {
-                layer.record { this@drawWithContent.drawContent() }
-                drawLayer(layer)
-            },
-            color = MaterialTheme.colorScheme.surface,
-        ) {
-            Column(Modifier.padding(20.dp), Arrangement.spacedBy(16.dp)) {
-                Column {
-                    Text(detail.session.title, style = MaterialTheme.typography.headlineMedium)
-                    Text(LocalDate.parse(detail.session.localDate).long(), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-                SessionFigures(detail.session)
-                Column {
-                    detail.exercises.take(8).forEach { item ->
-                        val best = item.sets.filter { it.type.records }.maxByOrNull { (it.weightKg ?: 0.0) * 1000 + (it.reps ?: it.durationSeconds ?: 0) }
-                        Rule()
-                        Row(Modifier.padding(vertical = 8.dp), Arrangement.spacedBy(12.dp)) {
-                            Text(item.name, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            if (best != null) Text(describeSet(best.values, item.tracking, unit), style = Numerals.body)
-                        }
-                    }
-                    if (detail.exercises.size > 8) Text(tr("and ${detail.exercises.size - 8} more", "i jeszcze ${detail.exercises.size - 8}"), style = MaterialTheme.typography.bodyMedium)
-                }
-                if (records.isNotEmpty()) Text(if (records.size == 1) tr("1 new record", "1 nowy rekord") else tr("${records.size} new records", "Nowe rekordy: ${records.size}"), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.gym.record)
-                Text("GymTracker", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
+    ShareImageSheet(tr("Share workout", "Udostępnij trening"), onDismiss, onShare) {
+        Column {
+            Text(detail.session.title, style = MaterialTheme.typography.headlineMedium)
+            Text(LocalDate.parse(detail.session.localDate).long(), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        Button(
-            { scope.launch { onShare(layer.toImageBitmap().asAndroidBitmap()) } },
-            Modifier.fillMaxWidth().padding(GUTTER), shape = MaterialTheme.shapes.small,
-        ) { Text(tr("Share image", "Udostępnij obraz")) }
+        SessionFigures(detail.session)
+        Column {
+            detail.exercises.take(8).forEach { item ->
+                val best = item.sets.filter { it.type.records }.maxByOrNull { (it.weightKg ?: 0.0) * 1000 + (it.reps ?: it.durationSeconds ?: 0) }
+                Rule()
+                Row(Modifier.padding(vertical = 8.dp), Arrangement.spacedBy(12.dp)) {
+                    Text(item.name, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    if (best != null) Text(describeSet(best.values, item.tracking, unit), style = Numerals.body)
+                }
+            }
+            if (detail.exercises.size > 8) Text(tr("and ${detail.exercises.size - 8} more", "i jeszcze ${detail.exercises.size - 8}"), style = MaterialTheme.typography.bodyMedium)
+        }
+        if (records.isNotEmpty()) Text(if (records.size == 1) tr("1 new record", "1 nowy rekord") else tr("${records.size} new records", "Nowe rekordy: ${records.size}"), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.gym.record)
     }
 }

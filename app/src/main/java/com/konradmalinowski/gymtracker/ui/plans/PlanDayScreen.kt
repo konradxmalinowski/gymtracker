@@ -35,6 +35,7 @@ import com.konradmalinowski.gymtracker.domain.count
 import com.konradmalinowski.gymtracker.domain.formatClock
 import com.konradmalinowski.gymtracker.domain.tr
 import com.konradmalinowski.gymtracker.domain.trimNumber
+import com.konradmalinowski.gymtracker.domain.weekdaysLabel
 import com.konradmalinowski.gymtracker.ui.components.Chips
 import com.konradmalinowski.gymtracker.ui.components.Empty
 import com.konradmalinowski.gymtracker.ui.components.Entry
@@ -50,6 +51,7 @@ import com.konradmalinowski.gymtracker.ui.components.Rule
 import com.konradmalinowski.gymtracker.ui.components.Sheet
 import com.konradmalinowski.gymtracker.ui.components.StepperEntry
 import com.konradmalinowski.gymtracker.ui.components.TextDialog
+import com.konradmalinowski.gymtracker.ui.components.WeekdayPicker
 import com.konradmalinowski.gymtracker.ui.components.numberKeyboard
 import com.konradmalinowski.gymtracker.ui.components.plusBottom
 import com.konradmalinowski.gymtracker.ui.components.title
@@ -94,6 +96,17 @@ fun PlanDayScreen(vm: PlanDayViewModel, onBack: () -> Unit, onAddExercises: () -
     ) { padding ->
         LazyColumn(contentPadding = padding.plusBottom()) {
             day.note?.let { note -> item(key = "note") { Text(note, Modifier.padding(horizontal = GUTTER, vertical = 8.dp), style = MaterialTheme.typography.bodyLarge) } }
+            item(key = "weekdays") {
+                Column(Modifier.padding(horizontal = GUTTER, vertical = 8.dp), Arrangement.spacedBy(8.dp)) {
+                    Text(tr("Training days", "Dni treningu"), style = MaterialTheme.typography.labelLarge)
+                    WeekdayPicker(day.weekdays, onChange = vm::setWeekdays)
+                    Text(
+                        if (day.weekdays == 0) tr("Without a weekday, this day follows the previous one.", "Bez dnia tygodnia ten trening następuje po poprzednim.") else tr("Today suggests this workout on: ${day.weekdays.weekdaysLabel()}.", "Ekran Dzisiaj podpowie ten trening: ${day.weekdays.weekdaysLabel()}."),
+                        style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                Rule()
+            }
             if (rows.isEmpty()) {
                 item(key = "empty") {
                     Empty(tr("No exercises yet", "Nie ma jeszcze ćwiczeń"), tr("Pick them from the library, then set how many sets and reps you are aiming for.", "Wybierz je z biblioteki, a potem ustaw liczbę serii i powtórzeń.")) {

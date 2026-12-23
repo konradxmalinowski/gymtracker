@@ -73,6 +73,7 @@ fun decodeBackup(text: String): Bundle {
             },
             "body_metric_entry" to list(data, "bodyMetrics").map { it.toRow() },
             "progress_photo" to list(data, "progressPhotos").map { it.toRow() },
+            "target" to list(data, "targets").map { it.toRow() },
             "daily_goal" to list(data, "dailyGoals").map { it.toRow() },
             "daily_goal_entry" to list(data, "dailyGoalEntries").map { it.toRow() },
             "daily_reminder" to list(data, "dailyReminders").map { it.toRow() },
@@ -149,6 +150,7 @@ fun encodeBackup(bundle: Bundle, appVersion: String, now: Long): String {
         put("personalRecords", JsonArray(emptyList()))
         put("bodyMetrics", plain("body_metric_entry"))
         put("progressPhotos", plain("progress_photo"))
+        put("targets", plain("target"))
         put("dailyGoals", plain("daily_goal"))
         put("dailyGoalEntries", plain("daily_goal_entry"))
         put("dailyReminders", plain("daily_reminder"))

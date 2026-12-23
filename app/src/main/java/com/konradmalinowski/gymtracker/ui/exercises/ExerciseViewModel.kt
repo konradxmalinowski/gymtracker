@@ -11,7 +11,9 @@ import com.konradmalinowski.gymtracker.data.db.WorkingSetView
 import com.konradmalinowski.gymtracker.data.repo.CustomExercise
 import com.konradmalinowski.gymtracker.data.repo.ExerciseRepository
 import com.konradmalinowski.gymtracker.data.repo.RecordRepository
+import com.konradmalinowski.gymtracker.data.repo.TargetRepository
 import com.konradmalinowski.gymtracker.data.repo.decodeList
+import com.konradmalinowski.gymtracker.data.repo.title
 import com.konradmalinowski.gymtracker.data.repo.values
 import com.konradmalinowski.gymtracker.domain.TrackingType
 import com.konradmalinowski.gymtracker.domain.tr
@@ -33,8 +35,10 @@ data class ExerciseUi(
     /** Newest workout first, sets in the order they were done. */
     val history: List<Pair<LocalDate, List<WorkingSetView>>>,
     val records: List<RecordEntity>,
+    /** In the unit of the exercise's main measure: kilograms, reps or seconds. */
+    val goal: Double? = null,
 ) {
-    val name get() = personal?.displayNameOverride ?: exercise.nameEn
+    val name get() = personal?.displayNameOverride ?: exercise.title
     val tracking get() = TrackingType.of(exercise.trackingType)
 }
 
@@ -43,6 +47,7 @@ class ExerciseViewModel @Inject constructor(
     handle: SavedStateHandle,
     private val repo: ExerciseRepository,
     records: RecordRepository,
+    private val targets: TargetRepository,
     private val messenger: Messenger,
 ) : ViewModel() {
     private val id: String = checkNotNull(handle["exerciseId"])
@@ -50,10 +55,10 @@ class ExerciseViewModel @Inject constructor(
         combine(repo.exercise(id), repo.userData(id), repo.muscles(id), repo.videos(id)) { exercise, personal, muscles, videos ->
             exercise?.let { ExerciseUi(it, personal, muscles, videos, emptyList(), emptyList()) }
         },
-        repo.workingSets(id), records.forExercise(id),
-    ) { base, sets, found ->
+        repo.workingSets(id), records.forExercise(id), targets.forExercise(id),
+    ) { base, sets, found, goal ->
         val sessions = sets.groupBy { it.sessionId }.values.sortedByDescending { rows -> rows.maxOf { it.performedAt } }
-        Result(base?.copy(history = sessions.map { rows -> LocalDate.parse(rows.first().localDate) to rows.sortedBy { it.performedAt } }, records = found.filter { it.isCurrent }))
+        Result(base?.copy(history = sessions.map { rows -> LocalDate.parse(rows.first().localDate) to rows.sortedBy { it.performedAt } }, records = found.filter { it.isCurrent }, goal = goal?.value))
     }.asState()
 
     /** Wrapped so that "deleted" and "still loading" stay apart. */
@@ -61,6 +66,7 @@ class ExerciseViewModel @Inject constructor(
 
     fun setFavorite(on: Boolean) = messenger.run { repo.setFavorite(id, on) }
     fun setPersonal(name: String, note: String, rest: Int?) = messenger.run { repo.setPersonal(id, name, note, rest) }
+    fun setGoal(value: Double?) = messenger.run { targets.setForExercise(id, value) }
     fun addVideo(title: String, url: String) = messenger.run { repo.addVideo(id, title, url) }
     fun deleteVideo(videoId: String) = messenger.run { repo.deleteVideo(videoId) }
     fun delete(onDone: () -> Unit) = messenger.run {

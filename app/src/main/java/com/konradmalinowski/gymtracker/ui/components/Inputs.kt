@@ -55,8 +55,10 @@ import com.konradmalinowski.gymtracker.domain.APP_LOCALE
 import com.konradmalinowski.gymtracker.domain.formatClock
 import com.konradmalinowski.gymtracker.domain.hasDay
 import com.konradmalinowski.gymtracker.domain.parseClock
+import com.konradmalinowski.gymtracker.domain.parseDecimal
 import com.konradmalinowski.gymtracker.domain.toggleDay
 import com.konradmalinowski.gymtracker.domain.tr
+import com.konradmalinowski.gymtracker.domain.trimNumber
 import com.konradmalinowski.gymtracker.ui.theme.Numerals
 import java.time.DayOfWeek
 import java.time.Instant
@@ -242,6 +244,40 @@ fun RestDialog(initial: Int?, onDismiss: () -> Unit, clearLabel: String? = tr("U
                 }) { Text(clearLabel) }
                 TextButton(onDismiss) { Text(tr("Cancel", "Anuluj")) }
             }
+        },
+    )
+}
+
+/** Asks for one positive number, with a way to remove a value set earlier. */
+@Composable
+fun ValueDialog(
+    title: String, label: String, initial: String, suffix: String?, max: Double, help: String, onRemove: (() -> Unit)?, onDismiss: () -> Unit, onSave: (Double) -> Unit,
+) {
+    var text by rememberSaveable { mutableStateOf(initial) }
+    val value = parseDecimal(text)?.takeIf { it > 0 && it <= max }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(title) },
+        text = {
+            Field(
+                text, { text = it }, label, suffix = suffix, help = help, keyboard = decimalKeyboard,
+                error = tr("Enter a number up to ${trimNumber(max, 0)}", "Podaj liczbę do ${trimNumber(max, 0)}").takeIf { text.isNotEmpty() && value == null },
+            )
+        },
+        confirmButton = {
+            TextButton({
+                onDismiss()
+                onSave(value!!)
+            }, enabled = value != null) { Text(tr("Save", "Zapisz")) }
+        },
+        dismissButton = {
+            if (onRemove != null) {
+                TextButton({
+                    onDismiss()
+                    onRemove()
+                }) { Text(tr("Remove goal", "Usuń cel")) }
+            }
+            TextButton(onDismiss) { Text(tr("Cancel", "Anuluj")) }
         },
     )
 }

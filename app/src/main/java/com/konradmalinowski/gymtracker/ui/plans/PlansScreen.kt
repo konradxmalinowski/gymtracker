@@ -1,5 +1,7 @@
 package com.konradmalinowski.gymtracker.ui.plans
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
@@ -10,6 +12,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -17,25 +20,31 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.konradmalinowski.gymtracker.data.repo.upcomingDay
 import com.konradmalinowski.gymtracker.domain.Noun
 import com.konradmalinowski.gymtracker.domain.count
+import com.konradmalinowski.gymtracker.domain.readyPlans
 import com.konradmalinowski.gymtracker.domain.relative
 import com.konradmalinowski.gymtracker.domain.toLocalDate
 import com.konradmalinowski.gymtracker.domain.tr
+import com.konradmalinowski.gymtracker.domain.weekdaysLabel
 import com.konradmalinowski.gymtracker.ui.components.Empty
 import com.konradmalinowski.gymtracker.ui.components.Entry
 import com.konradmalinowski.gymtracker.ui.components.GUTTER
+import com.konradmalinowski.gymtracker.ui.components.Hint
 import com.konradmalinowski.gymtracker.ui.components.Loading
 import com.konradmalinowski.gymtracker.ui.components.MenuAction
 import com.konradmalinowski.gymtracker.ui.components.OverflowMenu
 import com.konradmalinowski.gymtracker.ui.components.Page
 import com.konradmalinowski.gymtracker.ui.components.Rule
+import com.konradmalinowski.gymtracker.ui.components.Sheet
 import com.konradmalinowski.gymtracker.ui.components.SwitchEntry
 import com.konradmalinowski.gymtracker.ui.components.TextDialog
 import com.konradmalinowski.gymtracker.ui.components.plusBottom
+import com.konradmalinowski.gymtracker.ui.components.shareFile
 import com.konradmalinowski.gymtracker.ui.workout.ReorderSheet
 import com.konradmalinowski.gymtracker.ui.workout.name
 import kotlinx.coroutines.flow.map
@@ -44,13 +53,24 @@ import kotlinx.coroutines.flow.map
 fun PlansScreen(vm: PlansViewModel, openPlan: (String) -> Unit) {
     val plans by vm.plans.collectAsStateWithLifecycle()
     var creating by rememberSaveable { mutableStateOf(false) }
-    Page(tr("Plans", "Plany"), actions = { IconButton({ creating = true }) { Icon(Icons.Outlined.Add, tr("New plan", "Nowy plan")) } }) { padding ->
+    var choosing by rememberSaveable { mutableStateOf(false) }
+    val import = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { it?.let { uri -> vm.import(uri, openPlan) } }
+    Page(tr("Plans", "Plany"), actions = {
+        IconButton({ creating = true }) { Icon(Icons.Outlined.Add, tr("New plan", "Nowy plan")) }
+        OverflowMenu(
+            listOf(
+                MenuAction(tr("Ready-made plans", "Gotowe plany")) { choosing = true },
+                MenuAction(tr("Import a plan from a file", "Wczytaj plan z pliku")) { import.launch(arrayOf("application/json", "text/*", "application/octet-stream")) },
+            ),
+        )
+    }) { padding ->
         val rows = plans ?: return@Page Loading()
         LazyColumn(contentPadding = padding.plusBottom()) {
             if (rows.isEmpty()) {
                 item {
                     Empty(tr("No plans yet", "Nie masz jeszcze planów"), tr("A plan is a set of training days. Today then shows which one comes next.", "Plan to zestaw dni treningowych. Ekran Dzisiaj pokazuje, który dzień jest następny.")) {
                         Button({ creating = true }, shape = MaterialTheme.shapes.small) { Text(tr("Create a plan", "Utwórz plan")) }
+                        OutlinedButton({ choosing = true }, shape = MaterialTheme.shapes.small) { Text(tr("Choose a ready-made plan", "Wybierz gotowy plan")) }
                     }
                 }
             }
@@ -77,6 +97,22 @@ fun PlansScreen(vm: PlansViewModel, openPlan: (String) -> Unit) {
             }
         }
     }
+    if (choosing) {
+        Sheet(tr("Ready-made plans", "Gotowe plany"), { choosing = false }) {
+            readyPlans().forEach { ready ->
+                Entry(
+                    ready.name, supporting = "${ready.description}\n${ready.days.joinToString(", ") { it.name }}",
+                    onClick = {
+                        choosing = false
+                        vm.addReady(ready, openPlan)
+                    },
+                    onClickLabel = tr("Add this plan", "Dodaj ten plan"),
+                )
+                Rule(GUTTER)
+            }
+            Hint(tr("The plan is added to yours. Every exercise, set and day can be changed.", "Plan trafi do Twoich planów. Każde ćwiczenie, serię i dzień można zmienić."))
+        }
+    }
     if (creating) TextDialog(tr("New plan", "Nowy plan"), tr("Name", "Nazwa"), "", { creating = false }, confirm = tr("Create", "Utwórz"), help = tr("For example Push Pull Legs", "Na przykład Push Pull Legs")) { vm.create(it, openPlan) }
 }
 
@@ -86,6 +122,7 @@ fun PlanScreen(vm: PlanViewModel, onBack: () -> Unit, openDay: (String) -> Unit,
     val (plan, days) = state ?: return Page(tr("Plan", "Plan"), onBack) { Loading() }
     if (plan == null) return Page(tr("Plan", "Plan"), onBack) { Empty(tr("Plan not found", "Nie znaleziono planu"), tr("It may have been deleted.", "Mogło zostać usunięte.")) }
     var dialog by rememberSaveable { mutableStateOf<String?>(null) }
+    val context = LocalContext.current
     Page(plan.name, onBack, actions = {
         IconButton({ dialog = "day" }) { Icon(Icons.Outlined.Add, tr("Add day", "Dodaj dzień")) }
         OverflowMenu(
@@ -93,6 +130,7 @@ fun PlanScreen(vm: PlanViewModel, onBack: () -> Unit, openDay: (String) -> Unit,
                 add(MenuAction(tr("Rename", "Zmień nazwę")) { dialog = "name" })
                 add(MenuAction(if (plan.description == null) tr("Add description", "Dodaj opis") else tr("Edit description", "Edytuj opis")) { dialog = "description" })
                 if (days.size > 1) add(MenuAction(tr("Reorder days", "Zmień kolejność dni")) { dialog = "order" })
+                if (days.isNotEmpty()) add(MenuAction(tr("Share as a file", "Udostępnij jako plik")) { vm.share { uri -> context.shareFile(uri, "application/json") } })
                 add(MenuAction(tr("Duplicate plan", "Duplikuj plan")) { vm.duplicate(openPlan) })
                 add(MenuAction(tr("Delete plan", "Usuń plan"), destructive = true) { vm.delete(plan.isActive, onBack) })
             },
@@ -120,7 +158,7 @@ fun PlanScreen(vm: PlanViewModel, onBack: () -> Unit, openDay: (String) -> Unit,
                         else -> null
                     }
                     Entry(
-                        day.name, supporting = listOfNotNull(status, day.exerciseNames ?: tr("No exercises yet", "Nie ma jeszcze ćwiczeń")).joinToString("\n"), onClick = { openDay(day.id) },
+                        day.name, supporting = listOfNotNull(listOfNotNull(day.weekdays.takeIf { it != 0 }?.weekdaysLabel(), status).joinToString(", ").ifEmpty { null }, day.exerciseNames ?: tr("No exercises yet", "Nie ma jeszcze ćwiczeń")).joinToString("\n"), onClick = { openDay(day.id) },
                         trailing = {
                             OverflowMenu(
                                 listOf(

@@ -236,6 +236,10 @@ class TransferRepository @Inject constructor(
                     if (found == null) dropped++
                     found?.let { row + ("exercise_id" to it) }
                 }
+                "target" -> rows.mapNotNull { row ->
+                    val id = row["exercise_id"] as? String ?: return@mapNotNull row
+                    target(id)?.let { row + ("exercise_id" to it) }
+                }
                 "progress_photo" -> rows.filter { row ->
                     photos.exists(row["file_name"] as? String).also { if (!it) missingPhotos++ }
                 }

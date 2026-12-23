@@ -30,6 +30,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -50,21 +51,24 @@ import java.time.temporal.ChronoUnit
 
 data class ChartPoint(val date: LocalDate, val value: Double)
 
-/** Selected value above the plot; dragging or tapping moves the selection. The latest point is selected at first. */
+/** A [goal] is a dashed line, always kept in view. Selected value above the plot; dragging or tapping moves the selection. The latest point is selected at first. */
 @Composable
-fun LineChart(points: List<ChartPoint>, format: (Double) -> String, description: String, modifier: Modifier = Modifier) {
+fun LineChart(points: List<ChartPoint>, format: (Double) -> String, description: String, modifier: Modifier = Modifier, goal: Double? = null) {
     if (points.isEmpty()) return
     var picked by remember(points) { mutableStateOf(points.lastIndex) }
     val index = picked.coerceIn(points.indices)
     val line = MaterialTheme.colorScheme.primary
     val grid = MaterialTheme.colorScheme.outlineVariant
     val labels = MaterialTheme.colorScheme.onSurfaceVariant
+    val goalColor = MaterialTheme.colorScheme.tertiary
     val measurer = rememberTextMeasurer()
     val low = points.minOf { it.value }
     val high = points.maxOf { it.value }
-    val pad = if (high == low) (high * .05).coerceAtLeast(1.0) else (high - low) * .1
-    val bottom = low - pad
-    val span = high + pad - bottom
+    val floor = minOf(low, goal ?: low)
+    val ceiling = maxOf(high, goal ?: high)
+    val pad = if (ceiling == floor) (ceiling * .05).coerceAtLeast(1.0) else (ceiling - floor) * .1
+    val bottom = floor - pad
+    val span = ceiling + pad - bottom
     val first = points.first().date
     val days = ChronoUnit.DAYS.between(first, points.last().date).coerceAtLeast(1)
 
@@ -95,6 +99,13 @@ fun LineChart(points: List<ChartPoint>, format: (Double) -> String, description:
             for (value in listOf(low, high).distinct()) {
                 val y = size.height - ((value - bottom) / span * size.height).toFloat()
                 drawLine(grid, Offset(0f, y), Offset(size.width, y), 1.dp.toPx())
+            }
+            if (goal != null) {
+                val y = size.height - ((goal - bottom) / span * size.height).toFloat()
+                drawLine(goalColor, Offset(0f, y), Offset(size.width, y), 2.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(8.dp.toPx(), 6.dp.toPx())))
+                val text = measurer.measure(tr("Goal ${format(goal)}", "Cel ${format(goal)}"), Numerals.small.copy(color = goalColor))
+                val above = y - text.size.height - 2.dp.toPx()
+                drawText(text, topLeft = Offset(size.width - text.size.width, if (above < 0) y + 2.dp.toPx() else above))
             }
             val path = Path().apply { points.indices.forEach { i -> point(i).let { if (i == 0) moveTo(it.x, it.y) else lineTo(it.x, it.y) } } }
             drawPath(path, line, style = Stroke(2.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))

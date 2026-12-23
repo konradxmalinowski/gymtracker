@@ -40,27 +40,32 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
+import com.konradmalinowski.gymtracker.data.db.WorkingSetView
 import com.konradmalinowski.gymtracker.data.repo.assetUri
 import com.konradmalinowski.gymtracker.data.repo.decodeList
+import com.konradmalinowski.gymtracker.data.repo.title
 import com.konradmalinowski.gymtracker.data.repo.type
 import com.konradmalinowski.gymtracker.data.repo.values
 import com.konradmalinowski.gymtracker.domain.Noun
 import com.konradmalinowski.gymtracker.domain.RecordType
 import com.konradmalinowski.gymtracker.domain.SetType
 import com.konradmalinowski.gymtracker.domain.TrackingType
+import com.konradmalinowski.gymtracker.domain.WeightUnit
+import com.konradmalinowski.gymtracker.domain.categoryLabel
 import com.konradmalinowski.gymtracker.domain.count
 import com.konradmalinowski.gymtracker.domain.describeSet
 import com.konradmalinowski.gymtracker.domain.equipmentLabel
 import com.konradmalinowski.gymtracker.domain.estimateOneRm
 import com.konradmalinowski.gymtracker.domain.formatClock
 import com.konradmalinowski.gymtracker.domain.formatDistance
-import com.konradmalinowski.gymtracker.domain.muscleLabel
-import com.konradmalinowski.gymtracker.domain.relative
-import com.konradmalinowski.gymtracker.domain.categoryLabel
+import com.konradmalinowski.gymtracker.domain.isPlateau
 import com.konradmalinowski.gymtracker.domain.levelLabel
 import com.konradmalinowski.gymtracker.domain.mechanicLabel
+import com.konradmalinowski.gymtracker.domain.muscleLabel
+import com.konradmalinowski.gymtracker.domain.relative
 import com.konradmalinowski.gymtracker.domain.toLocalDate
 import com.konradmalinowski.gymtracker.domain.tr
+import com.konradmalinowski.gymtracker.domain.trimNumber
 import com.konradmalinowski.gymtracker.ui.components.ChartPoint
 import com.konradmalinowski.gymtracker.ui.components.Confirm
 import com.konradmalinowski.gymtracker.ui.components.Empty
@@ -78,6 +83,7 @@ import com.konradmalinowski.gymtracker.ui.components.RestDialog
 import com.konradmalinowski.gymtracker.ui.components.Rule
 import com.konradmalinowski.gymtracker.ui.components.Section
 import com.konradmalinowski.gymtracker.ui.components.Segments
+import com.konradmalinowski.gymtracker.ui.components.ValueDialog
 import com.konradmalinowski.gymtracker.ui.components.plusBottom
 import com.konradmalinowski.gymtracker.ui.components.title
 import com.konradmalinowski.gymtracker.ui.components.type
@@ -92,6 +98,33 @@ import kotlinx.coroutines.flow.first
 private enum class Trend(private val en: String, private val pl: String) { TOP("Heaviest set", "Najcięższa seria"), ONE_RM("Estimated 1RM", "Szacowany 1RM"), VOLUME("Volume", "Objętość"), REPS("Most reps", "Najwięcej powtórzeń"), TIME("Longest time", "Najdłuższy czas"), DISTANCE("Longest distance", "Najdłuższy dystans");
 
     val label get() = tr(en, pl)
+}
+
+private fun trendsFor(tracking: TrackingType) = when {
+    tracking == TrackingType.WEIGHT_REPS -> listOf(Trend.TOP, Trend.ONE_RM, Trend.VOLUME)
+    tracking.isBodyweight -> listOf(Trend.REPS, Trend.TOP)
+    tracking.hasReps -> listOf(Trend.REPS)
+    tracking.hasDistance -> listOf(Trend.DISTANCE, Trend.TIME)
+    tracking.hasWeight -> listOf(Trend.TIME, Trend.TOP)
+    else -> listOf(Trend.TIME)
+}
+
+private fun Trend.worth(set: WorkingSetView): Double? = when (this) {
+    Trend.TOP -> set.weightKg
+    Trend.REPS -> set.reps?.toDouble()
+    Trend.TIME -> set.durationSeconds?.toDouble()
+    else -> null
+}
+
+/** What a goal for this exercise is measured in, or null when a goal makes no sense for it. */
+private fun goalTrend(tracking: TrackingType) = trendsFor(tracking).first().takeIf { it != Trend.DISTANCE }
+
+private fun Trend.show(value: Double, unit: WeightUnit) = when (this) {
+    Trend.TOP, Trend.ONE_RM -> unit.format(value)
+    Trend.VOLUME -> unit.volume(value)
+    Trend.REPS -> if (value.toInt() == 1) tr("1 rep", "1 powt.") else tr("${value.toInt()} reps", "${value.toInt()} powt.")
+    Trend.TIME -> formatClock(value.toInt())
+    Trend.DISTANCE -> formatDistance(value)
 }
 
 @Composable
@@ -113,6 +146,7 @@ fun ExerciseScreen(vm: ExerciseViewModel, onBack: () -> Unit, onEdit: (String) -
         OverflowMenu(
             buildList {
                 add(MenuAction(tr("Your name and note", "Twoja nazwa i notatka")) { dialog = "personal" })
+                if (goalTrend(ui.tracking) != null) add(MenuAction(if (ui.goal == null) tr("Set a goal", "Ustaw cel") else tr("Change goal", "Zmień cel")) { dialog = "goal" })
                 add(MenuAction(tr("Rest time", "Czas przerwy")) { dialog = "rest" })
                 add(MenuAction(tr("Add video link", "Dodaj link do filmu")) { dialog = "video" })
                 if (exercise.source == "custom") {
@@ -127,7 +161,7 @@ fun ExerciseScreen(vm: ExerciseViewModel, onBack: () -> Unit, onEdit: (String) -
             item(key = "facts") {
                 Column(Modifier.padding(horizontal = GUTTER, vertical = 12.dp), Arrangement.spacedBy(4.dp)) {
                     fun names(role: String) = ui.muscles.filter { it.role == role }.joinToString(", ") { muscleLabel(it.muscleSlug) }
-                    if (ui.name != exercise.nameEn) Fact(tr("Library name", "Nazwa w bibliotece"), exercise.nameEn)
+                    if (ui.name != exercise.title) Fact(tr("Library name", "Nazwa w bibliotece"), exercise.title)
                     Fact(tr("Works", "Pracują"), names("primary"))
                     Fact(tr("Also works", "Pracują też"), names("secondary"))
                     Fact(tr("Equipment", "Sprzęt"), equipmentLabel(exercise.equipmentSlug).orEmpty())
@@ -184,6 +218,7 @@ fun ExerciseScreen(vm: ExerciseViewModel, onBack: () -> Unit, onEdit: (String) -
     }
     when (dialog) {
         "personal" -> PersonalDialog(ui, { dialog = null }) { name, note -> vm.setPersonal(name, note, ui.personal?.defaultRestSeconds) }
+        "goal" -> goalTrend(ui.tracking)?.let { trend -> GoalDialog(ui, trend, { dialog = null }, vm::setGoal) }
         "rest" -> RestDialog(ui.personal?.defaultRestSeconds, { dialog = null }) { vm.setPersonal(ui.personal?.displayNameOverride.orEmpty(), ui.personal?.note.orEmpty(), it) }
         "video" -> VideoDialog({ dialog = null }) { title, url -> vm.addVideo(title, url) }
         "delete" -> Confirm(tr("Delete this exercise?", "Usunąć to ćwiczenie?"), tr("Workouts you already logged with it stay in your history.", "Zapisane z nim treningi zostaną w historii."), tr("Delete", "Usuń"), { dialog = null }) { vm.delete(onBack) }
@@ -218,13 +253,8 @@ private fun ExerciseImages(images: String, name: String) {
 private fun TrendChart(ui: ExerciseUi) {
     val settings = LocalSettings.current
     val unit = settings.weightUnit
-    val options = when {
-        ui.tracking == TrackingType.WEIGHT_REPS -> listOf(Trend.TOP, Trend.ONE_RM, Trend.VOLUME)
-        ui.tracking.hasReps -> listOf(Trend.REPS)
-        ui.tracking.hasDistance -> listOf(Trend.DISTANCE, Trend.TIME)
-        ui.tracking.hasWeight -> listOf(Trend.TIME, Trend.TOP)
-        else -> listOf(Trend.TIME)
-    }
+    val options = trendsFor(ui.tracking)
+    val goalTrend = goalTrend(ui.tracking)
     var trend by rememberSaveable { mutableStateOf(options.first()) }
     val points = remember(ui.history, trend, settings.oneRmFormula) {
         ui.history.asReversed().mapNotNull { (date, sets) ->
@@ -242,15 +272,38 @@ private fun TrendChart(ui: ExerciseUi) {
     Section(tr("Progress", "Postępy"))
     if (options.size > 1) Segments(options, trend, { it.label }, Modifier.padding(start = GUTTER, end = GUTTER, bottom = 12.dp)) { trend = it }
     if (points.isEmpty()) Hint(tr("Not enough data for this chart yet.", "Za mało danych na ten wykres."))
-    else LineChart(points, {
-        when (trend) {
-            Trend.TOP, Trend.ONE_RM -> unit.format(it)
-            Trend.VOLUME -> unit.volume(it)
-            Trend.REPS -> if (it.toInt() == 1) tr("1 rep", "1 powt.") else tr("${it.toInt()} reps", "${it.toInt()} powt.")
-            Trend.TIME -> formatClock(it.toInt())
-            Trend.DISTANCE -> formatDistance(it)
+    else LineChart(points, { trend.show(it, unit) }, tr("${trend.label} over ${count(points.size, Noun.WORKOUT)}", "${trend.label}, treningi: ${points.size}"), goal = ui.goal.takeIf { trend == goalTrend || trend == Trend.ONE_RM && goalTrend == Trend.TOP })
+    if (ui.goal != null && goalTrend != null) {
+        val best = ui.history.flatMap { it.second }.mapNotNull { goalTrend.worth(it) }.maxOrNull() ?: 0.0
+        val left = ui.goal - best
+        Hint(
+            if (left <= 0) tr("Goal reached: ${goalTrend.show(ui.goal, unit)}.", "Cel osiągnięty: ${goalTrend.show(ui.goal, unit)}.")
+            else tr("Goal ${goalTrend.show(ui.goal, unit)}, ${goalTrend.show(left, unit)} to go.", "Cel ${goalTrend.show(ui.goal, unit)}, brakuje ${goalTrend.show(left, unit)}."),
+        )
+    }
+    val best = remember(ui.history) {
+        ui.history.asReversed().mapNotNull { (_, sets) ->
+            sets.mapNotNull { if (goalTrend == Trend.TOP) estimateOneRm(SetType.of(it.setType), it.weightKg, it.reps, settings.oneRmFormula) else goalTrend?.worth(it) }.maxOrNull()
         }
-    }, tr("${trend.label} over ${count(points.size, Noun.WORKOUT)}", "${trend.label}, treningi: ${points.size}"))
+    }
+    if (isPlateau(best)) Hint(tr("No progress in the last 3 workouts. A lighter week, another rep range or a swap for a similar exercise often helps.", "Brak postępu w 3 ostatnich treningach. Często pomaga lżejszy tydzień, inny zakres powtórzeń albo zamiana na podobne ćwiczenie."))
+}
+
+@Composable
+private fun GoalDialog(ui: ExerciseUi, trend: Trend, onDismiss: () -> Unit, onSave: (Double?) -> Unit) {
+    val unit = LocalSettings.current.weightUnit
+    ValueDialog(
+        title = tr("Goal", "Cel"), label = trend.label,
+        initial = ui.goal?.let { if (trend == Trend.TOP) unit.number(it) else trimNumber(it, 0) }.orEmpty(),
+        suffix = when (trend) {
+            Trend.TOP -> unit.label
+            Trend.TIME -> "s"
+            else -> null
+        },
+        max = if (trend == Trend.TOP) unit.fromKg(1000.0) else 10_000.0,
+        help = tr("Shown as a line on the chart.", "Pojawi się jako linia na wykresie."),
+        onRemove = if (ui.goal == null) null else ({ onSave(null) }), onDismiss = onDismiss,
+    ) { onSave(if (trend == Trend.TOP) unit.toKg(it) else it) }
 }
 
 @Composable
@@ -283,7 +336,7 @@ private fun PersonalDialog(ui: ExerciseUi, onDismiss: () -> Unit, onSave: (Strin
         onDismissRequest = onDismiss, title = { Text(tr("Your name and note", "Twoja nazwa i notatka")) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Field(name, { name = it }, tr("What you call it (optional)", "Jak je nazywasz (opcjonalnie)"), placeholder = ui.exercise.nameEn)
+                Field(name, { name = it }, tr("What you call it (optional)", "Jak je nazywasz (opcjonalnie)"), placeholder = ui.exercise.title)
                 Field(note, { note = it }, tr("Note (optional)", "Notatka (opcjonalnie)"), placeholder = tr("Seat at 4, neutral grip", "Siedzisko na 4, chwyt neutralny"), help = tr("Shown every time you train it", "Widoczna przy każdym treningu z tym ćwiczeniem"))
             }
         },
