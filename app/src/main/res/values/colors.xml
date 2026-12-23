@@ -6,4 +6,5 @@
     <color name="widget_quiet">#4A5362</color>
     <color name="widget_accent">#C4124A</color>
     <color name="widget_on_accent">#FFFFFF</color>
+    <color name="launcher_background">#16181D</color>
 </resources>
