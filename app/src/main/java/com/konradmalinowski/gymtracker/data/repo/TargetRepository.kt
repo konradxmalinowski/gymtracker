@@ -2,6 +2,7 @@ package com.konradmalinowski.gymtracker.data.repo
 
 import androidx.room.withTransaction
 import com.konradmalinowski.gymtracker.data.db.GymDatabase
+import com.konradmalinowski.gymtracker.data.db.LanguageEntity
 import com.konradmalinowski.gymtracker.data.db.TargetEntity
 import com.konradmalinowski.gymtracker.domain.Metric
 import javax.inject.Inject
@@ -23,4 +24,7 @@ class TargetRepository @Inject constructor(private val db: GymDatabase) {
         dao.clear(exerciseId, metric, now)
         if (value != null) dao.upsert(TargetEntity(exerciseId = exerciseId, metric = metric, value = value, createdAt = now, updatedAt = now))
     }
+
+    /** The queries that return exercise names read this row. */
+    suspend fun setPolishNames(polish: Boolean) = dao.setLanguage(LanguageEntity(polish = polish))
 }

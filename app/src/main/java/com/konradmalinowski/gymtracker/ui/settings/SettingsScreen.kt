@@ -1,5 +1,8 @@
 package com.konradmalinowski.gymtracker.ui.settings
 
+import android.content.Intent
+import androidx.activity.compose.LocalActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
@@ -17,8 +20,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import androidx.core.net.toUri
+import androidx.health.connect.client.HealthConnectClient
+import androidx.health.connect.client.PermissionController
 import androidx.lifecycle.ViewModel
 import com.konradmalinowski.gymtracker.data.repo.RecordRepository
+import com.konradmalinowski.gymtracker.data.settings.DeviceKeys
+import com.konradmalinowski.gymtracker.data.settings.LanguageChoice
 import com.konradmalinowski.gymtracker.data.settings.SettingKeys
 import com.konradmalinowski.gymtracker.data.settings.SettingsRepository
 import com.konradmalinowski.gymtracker.data.settings.ThemeMode
@@ -35,6 +43,9 @@ import com.konradmalinowski.gymtracker.domain.short
 import com.konradmalinowski.gymtracker.domain.tr
 import com.konradmalinowski.gymtracker.domain.trimNumber
 import com.konradmalinowski.gymtracker.domain.weekdaysLabel
+import com.konradmalinowski.gymtracker.health.HealthSync
+import com.konradmalinowski.gymtracker.health.READ_WEIGHT
+import com.konradmalinowski.gymtracker.health.WRITE_WORKOUTS
 import com.konradmalinowski.gymtracker.notifications.ReminderScheduler
 import com.konradmalinowski.gymtracker.ui.Messenger
 import com.konradmalinowski.gymtracker.ui.components.Chips
@@ -69,7 +80,16 @@ class SettingsViewModel @Inject constructor(
     private val records: RecordRepository,
     private val reminders: ReminderScheduler,
     private val messenger: Messenger,
+    private val health: HealthSync,
 ) : ViewModel() {
+    val healthStatus get() = health.status()
+
+    /** Turns a switch on only when Health Connect really gave access. */
+    fun healthAnswered(key: String, permission: String) = messenger.run {
+        val granted = permission in health.granted()
+        settings.set(key, granted)
+        if (granted) health.sync() else messenger.show(tr("Health Connect did not give access", "Health Connect nie udzielił dostępu"))
+    }
     fun set(key: String, value: Boolean) = messenger.run { settings.set(key, value) }
     fun set(key: String, value: Int) = messenger.run { settings.set(key, value) }
     fun set(key: String, value: Double) = messenger.run { settings.set(key, value) }
@@ -104,6 +124,7 @@ fun SettingsScreen(vm: SettingsViewModel, onBack: () -> Unit, openBackup: () -> 
     val settings = LocalSettings.current
     val unit = settings.weightUnit
     val context = LocalContext.current
+    val activity = LocalActivity.current
     var dialog by rememberSaveable { mutableStateOf<String?>(null) }
     val inset = Modifier.padding(horizontal = GUTTER, vertical = 4.dp)
 
@@ -114,6 +135,11 @@ fun SettingsScreen(vm: SettingsViewModel, onBack: () -> Unit, openBackup: () -> 
     Page(tr("Settings", "Ustawienia"), onBack) { padding ->
         Column(Modifier.verticalScroll(rememberScrollState()).padding(padding.plusBottom())) {
             Section(tr("Appearance", "Wygląd"))
+            val language = remember { LanguageChoice.current(context) }
+            Choice(tr("Language", "Język")) {
+                Segments(LanguageChoice.entries, language, { it.label }) { if (it != language && LanguageChoice.set(context, it)) activity?.recreate() }
+            }
+            Hint(tr("Exercise instructions are available in English only.", "Instrukcje wykonania ćwiczeń są tylko po angielsku."))
             Segments(ThemeMode.entries, settings.theme, { it.label }, inset) { vm.set(SettingKeys.THEME, it.key) }
             SwitchEntry(tr("Vibrate on touch", "Wibracja przy dotyku"), settings.haptics, tr("A short tick when you complete a set", "Krótki impuls po zaliczeniu serii")) { vm.set(SettingKeys.HAPTICS, it) }
 
@@ -170,6 +196,8 @@ fun SettingsScreen(vm: SettingsViewModel, onBack: () -> Unit, openBackup: () -> 
                 Entry(tr("Time", "Czas"), onClick = { dialog = "time" }, trailing = { Text(settings.reminderTime, style = Numerals.body) })
             }
 
+            HealthSection(vm)
+
             Section(tr("Data", "Dane"))
             Entry(tr("Backup and import", "Kopia i import"), supporting = tr("Export to JSON or CSV, move to another phone", "Kopie, eksport i przenoszenie na inny telefon"), onClick = openBackup)
             Section(tr("About", "O aplikacji"))
@@ -191,4 +219,28 @@ fun SettingsScreen(vm: SettingsViewModel, onBack: () -> Unit, openBackup: () -> 
 private fun Choice(title: String, control: @Composable () -> Unit) = Column(Modifier.padding(horizontal = GUTTER, vertical = 8.dp), Arrangement.spacedBy(8.dp)) {
     Text(title, style = MaterialTheme.typography.bodyLarge)
     control()
+}
+
+@Composable
+private fun HealthSection(vm: SettingsViewModel) {
+    val settings = LocalSettings.current
+    val context = LocalContext.current
+    val status = remember { vm.healthStatus }
+    if (status == HealthConnectClient.SDK_UNAVAILABLE) return
+    Section("Health Connect")
+    if (status == HealthConnectClient.SDK_UNAVAILABLE_PROVIDER_UPDATE_REQUIRED) {
+        Entry(tr("Install or update Health Connect", "Zainstaluj lub zaktualizuj Health Connect"), supporting = tr("Needed to share workouts and weight with other apps", "Potrzebne, by dzielić treningi i masę ciała z innymi aplikacjami"), onClick = {
+            runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, "market://details?id=com.google.android.apps.healthdata".toUri())) }
+        })
+        return
+    }
+    val contract = remember { PermissionController.createRequestPermissionResultContract() }
+    val write = rememberLauncherForActivityResult(contract) { vm.healthAnswered(DeviceKeys.HEALTH_WRITE, WRITE_WORKOUTS) }
+    val read = rememberLauncherForActivityResult(contract) { vm.healthAnswered(DeviceKeys.HEALTH_WEIGHT, READ_WEIGHT) }
+    SwitchEntry(tr("Save workouts there", "Zapisuj tam treningi"), settings.healthWrite, tr("Time and name of every finished workout, earlier ones included", "Czas i nazwa każdego ukończonego treningu, także wcześniejszych")) {
+        if (it) write.launch(setOf(WRITE_WORKOUTS)) else vm.set(DeviceKeys.HEALTH_WRITE, false)
+    }
+    SwitchEntry(tr("Read body weight", "Odczytuj masę ciała"), settings.healthWeight, tr("Weigh-ins from a scale or another app, from the last 30 days on", "Pomiary z wagi lub innej aplikacji, od ostatnich 30 dni")) {
+        if (it) read.launch(setOf(READ_WEIGHT)) else vm.set(DeviceKeys.HEALTH_WEIGHT, false)
+    }
 }

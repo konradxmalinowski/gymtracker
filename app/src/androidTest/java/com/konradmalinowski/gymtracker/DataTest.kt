@@ -3,26 +3,45 @@ package com.konradmalinowski.gymtracker
 import android.content.Context
 import android.content.ContextWrapper
 import android.database.sqlite.SQLiteDatabase
+import android.net.Uri
 import androidx.room.Room
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.konradmalinowski.gymtracker.data.db.CatalogSeeder
 import com.konradmalinowski.gymtracker.data.db.GymDatabase
+import com.konradmalinowski.gymtracker.data.db.MIGRATIONS
+import com.konradmalinowski.gymtracker.data.db.PhotoEntity
+import com.konradmalinowski.gymtracker.data.db.ProfileEntity
 import com.konradmalinowski.gymtracker.data.repo.PhotoStore
 import com.konradmalinowski.gymtracker.data.repo.PlanRepository
 import com.konradmalinowski.gymtracker.data.repo.RecordRepository
 import com.konradmalinowski.gymtracker.data.repo.WorkoutRepository
+import com.konradmalinowski.gymtracker.data.settings.SettingKeys
 import com.konradmalinowski.gymtracker.data.settings.SettingsRepository
+import com.konradmalinowski.gymtracker.data.transfer.ImportFile
+import com.konradmalinowski.gymtracker.data.transfer.PlanFile
+import com.konradmalinowski.gymtracker.data.transfer.PlanFileDay
+import com.konradmalinowski.gymtracker.data.transfer.PlanFileExercise
 import com.konradmalinowski.gymtracker.data.transfer.TABLES
 import com.konradmalinowski.gymtracker.data.transfer.TransferRepository
 import com.konradmalinowski.gymtracker.data.transfer.decodeBackup
+import com.konradmalinowski.gymtracker.data.transfer.decodePlan
+import com.konradmalinowski.gymtracker.data.transfer.encodePlan
 import com.konradmalinowski.gymtracker.data.transfer.rows
 import com.konradmalinowski.gymtracker.domain.SetValues
 import com.konradmalinowski.gymtracker.domain.WeightUnit
+import com.konradmalinowski.gymtracker.domain.readyPlans
 import java.io.File
+import java.time.LocalDate
 import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -59,7 +78,7 @@ class DataTest {
     private val records by lazy { RecordRepository(db, settings) }
     private val workouts by lazy { WorkoutRepository(db, settings, records) }
     private val transfer by lazy { TransferRepository(context, db, settings, records, PhotoStore(context)) }
-    private suspend fun seed() = CatalogSeeder(context, db, settings).seedIfNeeded()
+    private suspend fun seed() = CatalogSeeder(context, db, settings, RecordRepository(db, settings)).seedIfNeeded()
 
     private fun count(table: String, where: String = "1") =
         db.openHelper.readableDatabase.query("SELECT COUNT(*) AS n FROM `$table` WHERE $where").rows().single()["n"] as Long
@@ -177,7 +196,7 @@ class DataTest {
         db.close()
         db = Room.inMemoryDatabaseBuilder(context, GymDatabase::class.java).build()
         val target = TransferRepository(context, db, settings, RecordRepository(db, settings), PhotoStore(context))
-        CatalogSeeder(context, db, settings).seedIfNeeded()
+        CatalogSeeder(context, db, settings, RecordRepository(db, settings)).seedIfNeeded()
         val catalog = count("exercise")
         assertEquals(emptyList<String>(), target.import(backup, replace = false))
         assertEquals(before, user.associateWith { count(it) })
@@ -205,6 +224,127 @@ class DataTest {
         assertEquals(1025.0, db.workouts().session(id)!!.totalVolumeKg!!, 0.0)
         assertNotNull(db.workouts().sessionSets(id).single { it.rpe == 9.0 })
         assertIntact()
+    }
+
+    @Test
+    fun migrationFromVersionOneKeepsWorkouts() = runBlocking {
+        val file = context.getDatabasePath("migration-test.db").apply { parentFile!!.mkdirs() }
+        SQLiteDatabase.deleteDatabase(file)
+        val schema = Json.parseToJsonElement(instrumentation.context.assets.open("com.konradmalinowski.gymtracker.data.db.GymDatabase/1.json").bufferedReader().readText()).jsonObject.getValue("database").jsonObject
+        SQLiteDatabase.openOrCreateDatabase(file, null).use { old ->
+            fun run(owner: JsonObject, name: String) = old.execSQL(owner.getValue("createSql").jsonPrimitive.content.replace("\${TABLE_NAME}", name).replace("\${VIEW_NAME}", name))
+            for (entity in schema.getValue("entities").jsonArray.map { it.jsonObject }) {
+                val table = entity.getValue("tableName").jsonPrimitive.content
+                run(entity, table)
+                entity["indices"]?.jsonArray?.forEach { run(it.jsonObject, table) }
+            }
+            schema.getValue("views").jsonArray.map { it.jsonObject }.forEach { run(it, it.getValue("viewName").jsonPrimitive.content) }
+            schema.getValue("setupQueries").jsonArray.forEach { old.execSQL(it.jsonPrimitive.content) }
+            old.execSQL("INSERT INTO workout_session (id, title, status, started_at, finished_at, local_date, tz_offset_minutes, paused_ms, created_at, updated_at) VALUES ('s', 'Push', 'completed', 1, 2, '2026-01-02', 0, 0, 1, 1)")
+            old.execSQL("INSERT INTO plan (id, name, is_active, sort_order, created_at, updated_at) VALUES ('p', 'PPL', 1, 0, 1, 1)")
+            old.execSQL("INSERT INTO plan_day (id, plan_id, name, sort_order, created_at, updated_at) VALUES ('d', 'p', 'Push', 0, 1, 1)")
+            old.version = 1
+        }
+        db.close()
+        // Room compares the migrated tables with the current entities and fails on any difference.
+        db = Room.databaseBuilder(context, GymDatabase::class.java, file.path).addMigrations(*MIGRATIONS).build()
+        assertEquals("Push", db.workouts().session("s")!!.title)
+        assertEquals(false, db.workouts().session("s")!!.isDeload)
+        assertEquals(0, db.plans().day("d")!!.weekdays)
+        seed()
+        assertTrue(count("exercise", "name_pl IS NOT NULL") > 800)
+        assertIntact()
+    }
+
+    @Test
+    fun fullBackupBringsPhotosBack() = runBlocking {
+        seed()
+        trainOnce()
+        val store = PhotoStore(context)
+        store.photo("a.jpg").writeBytes(byteArrayOf(1, 2, 3))
+        store.photo("a-thumb.jpg").writeBytes(byteArrayOf(4))
+        store.avatar("me.jpg").writeBytes(byteArrayOf(5))
+        db.body().upsertPhoto(PhotoEntity(fileName = "a.jpg", thumbName = "a-thumb.jpg", pose = "front", takenAt = 1, localDate = "2026-01-02", width = 1, height = 1, byteSize = 3, createdAt = 1, updatedAt = 1))
+        db.profile().upsert(ProfileEntity(nickname = "Kasia", avatarFileName = "me.jpg", createdAt = 1, updatedAt = 1))
+        val zip = File(context.filesDir, "full.zip")
+        transfer.writeZip(Uri.fromFile(zip))
+
+        db.close()
+        store.photo("a.jpg").delete()
+        store.photo("a-thumb.jpg").delete()
+        store.avatar("me.jpg").delete()
+        db = Room.inMemoryDatabaseBuilder(context, GymDatabase::class.java).build()
+        val target = TransferRepository(context, db, settings, RecordRepository(db, settings), store)
+        seed()
+        val file = target.open(Uri.fromFile(zip)) as ImportFile.Backup
+        assertEquals(emptyList<String>(), target.preview(file.bundle, false).warnings)
+        assertFalse("a preview changes nothing", store.photo("a.jpg").exists())
+        target.import(file.bundle, false)
+        assertEquals(1L, count("progress_photo"))
+        assertEquals(3L, store.photo("a.jpg").length())
+        assertTrue(store.photo("a-thumb.jpg").exists() && store.avatar("me.jpg").exists())
+        assertEquals("me.jpg", db.profile().get()!!.avatarFileName)
+        assertIntact()
+    }
+
+    @Test
+    fun readyPlansAndPlanFilesArriveComplete() = runBlocking {
+        seed()
+        val plans = PlanRepository(db)
+        for (ready in readyPlans()) {
+            val id = plans.addReady(ready)!!
+            val days = db.plans().days(id)
+            assertEquals(ready.days.map { it.exercises.size }, days.map { db.plans().dayExercises(it.id).size })
+            assertEquals(ready.days.map { it.weekdays }, days.map { it.weekdays })
+            val file = decodePlan(encodePlan(plans.toFile(id)!!))
+            assertEquals(file, plans.toFile(plans.addFile(file)))
+        }
+        val custom = PlanFile(name = "Mine", days = listOf(PlanFileDay("A", exercises = listOf(PlanFileExercise(null, "Garage press", 3), PlanFileExercise(null, "Garage press", 1)))))
+        plans.addFile(custom)
+        assertEquals(1L, count("exercise", "source = 'custom'"))
+        assertIntact()
+    }
+
+    @Test
+    fun workoutCanBeRepeatedSwappedAndLightened() = runBlocking {
+        seed()
+        val first = trainOnce()
+        val again = workouts.repeat(first)!!
+        assertEquals(listOf(100.0, 105.0), db.workouts().sessionSets(again).sortedBy { it.setIndex }.map { it.weightKg })
+        assertNull("one workout at a time", workouts.repeat(first))
+
+        val entry = db.workouts().exercises(again).single()
+        val open = db.workouts().exerciseSets(entry.id).minBy { it.setIndex }
+        workouts.completeSet(open.id, SetValues(100.0, 5))
+        val other = db.exercises().catalog().first { it.trackingType == "weight_reps" && it.id != entry.exerciseId }
+        workouts.swapExercise(entry.id, other.id)
+        val entries = db.workouts().exercises(again).sortedBy { it.sortOrder }
+        assertEquals("ticked work stays", listOf(entry.exerciseId, other.id), entries.map { it.exerciseId })
+        assertEquals(listOf(1, 1), entries.map { db.workouts().exerciseSets(it.id).size })
+        workouts.finish(again)
+
+        settings.set(SettingKeys.DELOAD_UNTIL, LocalDate.now().toString())
+        val light = workouts.repeat(first)!!
+        settings.set(SettingKeys.DELOAD_UNTIL, "")
+        assertTrue(db.workouts().session(light)!!.isDeload)
+        assertTrue(db.workouts().sessionSets(light).all { it.weightKg!! <= 95.0 })
+        val warm = workouts.addWarmup(db.workouts().exercises(light).single().id)
+        assertNotNull(warm)
+        assertEquals(3, db.workouts().sessionSets(light).count { it.setType == "warmup" })
+        assertIntact()
+    }
+
+    @Test
+    fun healthConnectSeesFinishedAndDiscardedWorkoutsOnce() = runBlocking {
+        seed()
+        val id = trainOnce()
+        val changed = db.workouts().changedSince(0)
+        assertEquals(listOf(id), changed.map { it.id })
+        assertEquals(0, db.workouts().changedSince(changed.maxOf { it.updatedAt }).size)
+        val running = workouts.startEmpty()
+        assertEquals("a running workout waits", listOf(id), db.workouts().changedSince(0).map { it.id })
+        workouts.discard(running)
+        assertEquals(2, db.workouts().changedSince(0).size)
     }
 
     private companion object {

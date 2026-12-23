@@ -17,6 +17,7 @@ import com.konradmalinowski.gymtracker.data.repo.GoalRepository
 import com.konradmalinowski.gymtracker.data.settings.SettingsRepository
 import com.konradmalinowski.gymtracker.domain.hasDay
 import com.konradmalinowski.gymtracker.domain.tr
+import com.konradmalinowski.gymtracker.widget.WidgetUpdater
 import dagger.hilt.android.AndroidEntryPoint
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.time.LocalDate
@@ -155,8 +156,12 @@ class ReminderReceiver : BroadcastReceiver() {
 @AndroidEntryPoint
 class RescheduleReceiver : BroadcastReceiver() {
     @Inject lateinit var scheduler: ReminderScheduler
+    @Inject lateinit var widget: WidgetUpdater
 
     override fun onReceive(context: Context, intent: Intent) {
-        if (intent.action != null) async { scheduler.rescheduleAll() }
+        if (intent.action != null) async {
+            scheduler.rescheduleAll()
+            widget.refresh()
+        }
     }
 }

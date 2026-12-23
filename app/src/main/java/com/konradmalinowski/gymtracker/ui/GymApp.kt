@@ -69,6 +69,8 @@ import com.konradmalinowski.gymtracker.domain.formatClock
 import com.konradmalinowski.gymtracker.domain.tr
 import com.konradmalinowski.gymtracker.notifications.OPEN_GOALS
 import com.konradmalinowski.gymtracker.notifications.OPEN_WORKOUT
+import com.konradmalinowski.gymtracker.notifications.START_DAY
+import com.konradmalinowski.gymtracker.notifications.START_EMPTY
 import com.konradmalinowski.gymtracker.ui.components.GUTTER
 import com.konradmalinowski.gymtracker.ui.components.title
 import com.konradmalinowski.gymtracker.ui.exercises.ExerciseFormScreen
@@ -126,9 +128,14 @@ fun GymApp(vm: MainViewModel, active: SessionEntity?) {
     val destination by vm.destination.collectAsStateWithLifecycle()
     LaunchedEffect(destination, entry != null) {
         if (destination == null || entry == null) return@LaunchedEffect
-        when (destination) {
-            OPEN_WORKOUT -> active?.let { nav.navigate(WorkoutRoute(it.id)) { launchSingleTop = true } }
-            OPEN_GOALS -> nav.openTop(GoalsRoute)
+        val wanted = destination.orEmpty()
+        when {
+            wanted == START_EMPTY || wanted.startsWith(START_DAY) -> {
+                val open: (String) -> Unit = { nav.navigate(WorkoutRoute(it)) { launchSingleTop = true } }
+                if (active != null) open(active.id) else vm.startWorkout(wanted.removePrefix(START_DAY).takeIf { wanted != START_EMPTY }, open)
+            }
+            wanted == OPEN_WORKOUT -> active?.let { nav.navigate(WorkoutRoute(it.id)) { launchSingleTop = true } }
+            wanted == OPEN_GOALS -> nav.openTop(GoalsRoute)
         }
         vm.destination.value = null
     }

@@ -23,8 +23,8 @@ android {
         applicationId = "com.konradmalinowski.gymtracker"
         minSdk = 26
         targetSdk = 36
-        versionCode = 2000
-        versionName = "2.0.0"
+        versionCode = 2100
+        versionName = "2.1.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
@@ -58,6 +58,9 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
 
+    // The migration test builds old databases from the exported schemas.
+    sourceSets["androidTest"].assets.srcDir("$projectDir/schemas")
+
     androidResources {
         noCompress += "webp"
     }
@@ -84,6 +87,7 @@ dependencies {
     implementation(libs.androidx.navigation.compose)
     implementation(libs.androidx.datastore)
     implementation(libs.androidx.exifinterface)
+    implementation(libs.androidx.health.connect)
 
     implementation(libs.room.runtime)
     implementation(libs.room.ktx)

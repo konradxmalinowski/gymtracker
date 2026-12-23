@@ -60,8 +60,11 @@ object SettingKeys {
 /** Choices tied to this phone, such as granted permissions. They stay out of backups. */
 object DeviceKeys {
     const val BACKUP_FOLDER = "device.backupFolder"
+    const val BACKUP_LAST = "device.backupLast"
+    const val BACKUP_FAILED = "device.backupFailed"
     const val HEALTH_WRITE = "device.healthWriteWorkouts"
     const val HEALTH_WEIGHT = "device.healthReadWeight"
+    const val HEALTH_LAST_WRITE = "device.healthLastWrite"
 }
 
 val REST_RANGE = 5..1800
@@ -96,6 +99,8 @@ data class Settings(
     /** Weekly sets by muscle slug, for the muscles whose target was changed. */
     val muscleTargets: Map<String, Int> = emptyMap(),
     val backupFolder: String? = null,
+    val backupLast: LocalDate? = null,
+    val backupFailed: Boolean = false,
     val healthWrite: Boolean = false,
     val healthWeight: Boolean = false,
 )
@@ -140,6 +145,8 @@ fun settingsFrom(raw: Map<String, String>): Settings {
         muscleTargets = (element(SettingKeys.MUSCLE_TARGETS) as? JsonObject).orEmpty()
             .mapNotNull { (slug, value) -> (value as? JsonPrimitive)?.doubleOrNull?.toInt()?.takeIf { it in 0..60 }?.let { slug to it } }.toMap(),
         backupFolder = text(DeviceKeys.BACKUP_FOLDER)?.ifEmpty { null },
+        backupLast = text(DeviceKeys.BACKUP_LAST)?.let { runCatching { LocalDate.parse(it) }.getOrNull() },
+        backupFailed = bool(DeviceKeys.BACKUP_FAILED, false),
         healthWrite = bool(DeviceKeys.HEALTH_WRITE, false),
         healthWeight = bool(DeviceKeys.HEALTH_WEIGHT, false),
     )

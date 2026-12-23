@@ -42,14 +42,17 @@ import com.konradmalinowski.gymtracker.domain.Noun
 import com.konradmalinowski.gymtracker.domain.WEEKDAY_SHORT
 import com.konradmalinowski.gymtracker.domain.clockTime
 import com.konradmalinowski.gymtracker.domain.count
+import com.konradmalinowski.gymtracker.domain.isDeload
 import com.konradmalinowski.gymtracker.domain.long
 import com.konradmalinowski.gymtracker.domain.monday
 import com.konradmalinowski.gymtracker.domain.relative
+import com.konradmalinowski.gymtracker.domain.short
 import com.konradmalinowski.gymtracker.domain.toLocalDate
 import com.konradmalinowski.gymtracker.domain.tr
 import com.konradmalinowski.gymtracker.ui.components.Avatar
 import com.konradmalinowski.gymtracker.ui.components.Entry
 import com.konradmalinowski.gymtracker.ui.components.GUTTER
+import com.konradmalinowski.gymtracker.ui.components.Hint
 import com.konradmalinowski.gymtracker.ui.components.Loading
 import com.konradmalinowski.gymtracker.ui.components.Page
 import com.konradmalinowski.gymtracker.ui.components.RecordEntry
@@ -60,6 +63,7 @@ import com.konradmalinowski.gymtracker.ui.components.Sheet
 import com.konradmalinowski.gymtracker.ui.components.plusBottom
 import com.konradmalinowski.gymtracker.ui.components.title
 import com.konradmalinowski.gymtracker.ui.goals.GoalRow
+import com.konradmalinowski.gymtracker.ui.theme.LocalSettings
 import com.konradmalinowski.gymtracker.ui.theme.Numerals
 import com.konradmalinowski.gymtracker.ui.workout.name
 import java.time.LocalDate
@@ -91,8 +95,12 @@ fun TodayScreen(
         },
     ) { padding ->
         if (ui == null) return@Page Loading()
+        val deloadUntil = LocalSettings.current.deloadUntil
         LazyColumn(contentPadding = padding.plusBottom()) {
             item(key = "start") { StartBlock(ui, vm, openWorkout, openPlans, openPlanDay) }
+            deloadUntil?.takeIf { isDeload(it, ui.today) }?.let { until ->
+                item(key = "deload") { Hint(tr("Deload week until ${until.short()}: fewer sets and lighter weights", "Tydzień deload do ${until.short()}: mniej serii i lżejsze ciężary")) }
+            }
             item(key = "week") { WeekStrip(ui.today, ui.trained) }
             if (ui.goals.isNotEmpty()) {
                 item(key = "goals") {

@@ -28,13 +28,15 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
+import androidx.core.net.toUri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.konradmalinowski.gymtracker.data.transfer.AutoBackup
 import com.konradmalinowski.gymtracker.data.transfer.Bundle
+import com.konradmalinowski.gymtracker.data.transfer.ImportFile
 import com.konradmalinowski.gymtracker.data.transfer.ImportPreview
 import com.konradmalinowski.gymtracker.data.transfer.InvalidBackupException
 import com.konradmalinowski.gymtracker.data.transfer.TransferRepository
-import com.konradmalinowski.gymtracker.data.transfer.decodeBackup
 import com.konradmalinowski.gymtracker.domain.Noun
 import com.konradmalinowski.gymtracker.domain.count
 import com.konradmalinowski.gymtracker.domain.short
@@ -51,7 +53,9 @@ import com.konradmalinowski.gymtracker.ui.components.Page
 import com.konradmalinowski.gymtracker.ui.components.Rule
 import com.konradmalinowski.gymtracker.ui.components.Section
 import com.konradmalinowski.gymtracker.ui.components.Segments
+import com.konradmalinowski.gymtracker.ui.components.SwitchEntry
 import com.konradmalinowski.gymtracker.ui.components.plusBottom
+import com.konradmalinowski.gymtracker.ui.theme.LocalSettings
 import dagger.hilt.android.lifecycle.HiltViewModel
 import java.time.LocalDate
 import javax.inject.Inject
@@ -62,8 +66,10 @@ import kotlinx.coroutines.launch
 /** What the import section shows. The parsed file stays here, it is too large for saved state. */
 data class ImportUi(val busy: Boolean = false, val error: String? = null, val bundle: Bundle? = null, val replace: Boolean = false, val preview: ImportPreview? = null, val csv: String? = null, val warnings: List<String> = emptyList())
 
+enum class ExportKind { ZIP, JSON, CSV }
+
 @HiltViewModel
-class BackupViewModel @Inject constructor(private val transfer: TransferRepository, private val reminders: ReminderScheduler, private val messenger: Messenger) : ViewModel() {
+class BackupViewModel @Inject constructor(private val transfer: TransferRepository, private val auto: AutoBackup, private val reminders: ReminderScheduler, private val messenger: Messenger) : ViewModel() {
     val state = MutableStateFlow(ImportUi())
 
     private fun work(block: suspend () -> ImportUi) {
@@ -81,19 +87,36 @@ class BackupViewModel @Inject constructor(private val transfer: TransferReposito
         }
     }
 
-    fun export(uri: Uri, csv: Boolean) = work {
-        transfer.write(uri, if (csv) transfer.exportCsv() else transfer.exportJson())
+    fun export(uri: Uri, kind: ExportKind) = work {
+        when (kind) {
+            ExportKind.ZIP -> transfer.writeZip(uri)
+            ExportKind.JSON -> transfer.write(uri, transfer.exportJson())
+            ExportKind.CSV -> transfer.write(uri, transfer.exportCsv())
+        }
         messenger.show(tr("Export saved", "Eksport zapisany"))
         ImportUi()
     }
 
     fun open(uri: Uri) = work {
-        val text = transfer.read(uri)
-        if (text.trimStart('\uFEFF', ' ', '\n', '\r', '\t').startsWith("{")) {
-            val bundle = decodeBackup(text)
-            ImportUi(bundle = bundle, preview = transfer.preview(bundle, false))
-        } else ImportUi(csv = text)
+        when (val file = transfer.open(uri)) {
+            is ImportFile.Backup -> ImportUi(bundle = file.bundle, preview = transfer.preview(file.bundle, false))
+            is ImportFile.Csv -> ImportUi(csv = file.text)
+        }
     }
+
+    /** The first copy is made at once, so a folder that cannot be written to shows up now and not in a week. */
+    fun startAuto(folder: Uri) = work {
+        auto.setFolder(folder)
+        messenger.show(if (auto.run()) tr("Weekly backup is on, first copy saved", "Cotygodniowa kopia włączona, pierwsza zapisana") else tr("The copy could not be saved in this folder", "Nie udało się zapisać kopii w tym folderze"))
+        ImportUi()
+    }
+
+    fun backUpNow() = work {
+        messenger.show(if (auto.run()) tr("Copy saved", "Kopia zapisana") else tr("The copy could not be saved in this folder", "Nie udało się zapisać kopii w tym folderze"))
+        ImportUi()
+    }
+
+    fun stopAuto() = messenger.run { auto.setFolder(null) }
 
     fun setReplace(replace: Boolean) {
         val bundle = state.value.bundle ?: return
@@ -118,6 +141,7 @@ class BackupViewModel @Inject constructor(private val transfer: TransferReposito
     }
 
     fun cancel() {
+        transfer.forgetOpened()
         state.value = ImportUi()
     }
 }
@@ -126,19 +150,37 @@ class BackupViewModel @Inject constructor(private val transfer: TransferReposito
 fun BackupScreen(vm: BackupViewModel, onBack: () -> Unit) {
     val ui by vm.state.collectAsStateWithLifecycle()
     val today = LocalDate.now()
-    val json = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { it?.let { uri -> vm.export(uri, false) } }
-    val csv = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/csv")) { it?.let { uri -> vm.export(uri, true) } }
+    val settings = LocalSettings.current
+    val zip = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { it?.let { uri -> vm.export(uri, ExportKind.ZIP) } }
+    val folder = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { it?.let(vm::startAuto) }
+    val json = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { it?.let { uri -> vm.export(uri, ExportKind.JSON) } }
+    val csv = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/csv")) { it?.let { uri -> vm.export(uri, ExportKind.CSV) } }
     val open = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { it?.let(vm::open) }
     Page(tr("Backup and import", "Kopia i import"), onBack) { padding ->
         Column(Modifier.verticalScroll(rememberScrollState()).padding(padding.plusBottom())) {
             if (ui.busy) LinearProgressIndicator(Modifier.fillMaxWidth().semantics { contentDescription = tr("Working", "Trwa przetwarzanie") })
+            Section(tr("Weekly backup", "Cotygodniowa kopia"))
+            SwitchEntry(
+                tr("Save a full copy every week", "Zapisuj pełną kopię co tydzień"), settings.backupFolder != null,
+                tr("In a folder you choose, photos included. The eight newest copies are kept.", "W wybranym folderze, razem ze zdjęciami. Zostaje osiem najnowszych kopii."), enabled = !ui.busy,
+            ) { if (it) folder.launch(null) else vm.stopAuto() }
+            if (settings.backupFolder != null) {
+                if (settings.backupFailed) Text(
+                    tr("The last copy could not be saved. Choose the folder again.", "Ostatniej kopii nie udało się zapisać. Wybierz folder jeszcze raz."),
+                    Modifier.padding(horizontal = GUTTER, vertical = 8.dp), color = MaterialTheme.colorScheme.error,
+                )
+                Entry(tr("Change folder", "Zmień folder"), supporting = settings.backupFolder.toUri().lastPathSegment?.substringAfter(':')?.ifEmpty { null }, onClick = { if (!ui.busy) folder.launch(null) })
+                Rule(GUTTER)
+                Entry(tr("Back up now", "Zapisz kopię teraz"), supporting = settings.backupLast?.let { tr("Last copy: ${it.short()}", "Ostatnia kopia: ${it.short()}") }, onClick = { if (!ui.busy) vm.backUpNow() })
+            }
             Section(tr("Export", "Eksport"))
-            Entry(tr("Full backup (JSON)", "Pełna kopia (JSON)"), supporting = tr("Everything except photos. Use it to move to another phone.", "Wszystko oprócz zdjęć. Użyj jej, aby przenieść się na inny telefon."), onClick = { if (!ui.busy) json.launch("gymtracker-$today.json") })
+            Entry(tr("Full backup (ZIP)", "Pełna kopia (ZIP)"), supporting = tr("Everything, photos included. Use it to move to another phone.", "Wszystko razem ze zdjęciami. Użyj jej, aby przenieść się na inny telefon."), onClick = { if (!ui.busy) zip.launch("gymtracker-$today.zip") })
+            Rule(GUTTER)
+            Entry(tr("Data only (JSON)", "Same dane (JSON)"), supporting = tr("A small text file with everything except photos.", "Mały plik tekstowy, wszystko oprócz zdjęć."), onClick = { if (!ui.busy) json.launch("gymtracker-$today.json") })
             Rule(GUTTER)
             Entry(tr("Workouts (CSV)", "Treningi (CSV)"), supporting = tr("One row per set, for a spreadsheet.", "Jeden wiersz na serię, do arkusza kalkulacyjnego."), onClick = { if (!ui.busy) csv.launch("gymtracker-workouts-$today.csv") })
-            Hint("Progress photos are not part of the export. Before you change phones, open Progress photos and choose Share all photos.")
             Section(tr("Import", "Import"))
-            Entry(tr("Choose a file", "Wybierz plik"), supporting = tr("A GymTracker JSON backup or a CSV of workouts. You see what changes before anything is saved.", "Kopia GymTrackera albo plik CSV z treningami. Przed zapisem zobaczysz, co się zmieni."), onClick = { if (!ui.busy) open.launch(arrayOf("application/json", "text/*", "application/octet-stream", "application/vnd.ms-excel")) })
+            Entry(tr("Choose a file", "Wybierz plik"), supporting = tr("A GymTracker backup (ZIP or JSON) or a CSV of workouts. You see what changes before anything is saved.", "Kopia GymTrackera (ZIP lub JSON) albo plik CSV z treningami. Przed zapisem zobaczysz, co się zmieni."), onClick = { if (!ui.busy) open.launch(arrayOf("application/zip", "application/x-zip-compressed", "application/json", "text/*", "application/octet-stream", "application/vnd.ms-excel")) })
             ui.error?.let { Text(it, Modifier.padding(horizontal = GUTTER, vertical = 8.dp).semantics { liveRegion = LiveRegionMode.Polite }, color = MaterialTheme.colorScheme.error) }
             Warnings(ui.warnings)
             if (ui.preview != null) Preview(ui, vm)

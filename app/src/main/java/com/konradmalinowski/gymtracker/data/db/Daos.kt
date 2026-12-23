@@ -229,6 +229,9 @@ interface WorkoutDao {
     @Query("SELECT * FROM workout_session WHERE status = 'in_progress' LIMIT 1")
     suspend fun active(): SessionEntity?
 
+    @Query("SELECT * FROM workout_session WHERE updated_at > :since AND status <> 'in_progress' ORDER BY updated_at")
+    suspend fun changedSince(since: Long): List<SessionEntity>
+
     @Query("SELECT * FROM workout_session WHERE id = :id")
     fun observeSession(id: String): Flow<SessionEntity?>
 

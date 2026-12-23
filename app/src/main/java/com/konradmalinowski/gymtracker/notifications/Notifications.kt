@@ -54,6 +54,9 @@ fun Context.alarmAt(at: Long, intent: PendingIntent) {
 const val EXTRA_DESTINATION = "destination"
 const val OPEN_WORKOUT = "workout"
 const val OPEN_GOALS = "goals"
+const val START_EMPTY = "start"
+/** Followed by the id of the plan day. */
+const val START_DAY = "start:"
 
 fun Context.openAppIntent(destination: String?): PendingIntent = PendingIntent.getActivity(
     this,

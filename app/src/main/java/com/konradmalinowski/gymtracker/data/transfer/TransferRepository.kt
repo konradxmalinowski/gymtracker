@@ -17,6 +17,7 @@ import com.konradmalinowski.gymtracker.data.repo.WorkoutRepository
 import com.konradmalinowski.gymtracker.data.repo.orderSets
 import com.konradmalinowski.gymtracker.data.repo.setLabels
 import com.konradmalinowski.gymtracker.data.repo.type
+import com.konradmalinowski.gymtracker.data.settings.DeviceKeys
 import com.konradmalinowski.gymtracker.data.settings.SettingKeys
 import com.konradmalinowski.gymtracker.data.settings.SettingsRepository
 import com.konradmalinowski.gymtracker.domain.SetType
@@ -39,6 +40,13 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 data class ImportCount(val label: String, val create: Int, val update: Int, val unchanged: Int)
+
+/** A file the person picked: either a backup or a table of workouts. */
+sealed interface ImportFile {
+    data class Backup(val bundle: Bundle) : ImportFile
+    data class Csv(val text: String) : ImportFile
+}
+
 data class ImportPreview(val counts: List<ImportCount>, val warnings: List<String>, val exportedAt: Long?)
 
 @Singleton
@@ -108,8 +116,51 @@ class TransferRepository @Inject constructor(
             ?: throw InvalidBackupException(tr("The file could not be written.", "Nie udało się zapisać pliku."))
     }
 
+    suspend fun writeZip(uri: Uri) = withContext(Dispatchers.IO) {
+        val json = exportJson()
+        val names = db.openHelper.readableDatabase.query("SELECT file_name, thumb_name FROM progress_photo WHERE deleted_at IS NULL").rows()
+            .flatMap { it.values }.filterIsInstance<String>().distinct()
+        val avatar = db.profile().get()?.avatarFileName
+        val out = context.contentResolver.openOutputStream(uri, "wt") ?: throw InvalidBackupException(tr("The file could not be written.", "Nie udało się zapisać pliku."))
+        out.use { writeArchive(it, json, names.map(photos::photo).filter(File::exists), listOfNotNull(avatar?.let(photos::avatar)?.takeIf(File::exists))) }
+    }
+
     // endregion
     // region Import
+
+    /** Images from an opened archive wait here until the import is confirmed. */
+    private val staging = File(context.cacheDir, "import")
+
+    suspend fun open(uri: Uri): ImportFile = withContext(Dispatchers.IO) {
+        staging.deleteRecursively()
+        val input = context.contentResolver.openInputStream(uri)?.buffered() ?: throw InvalidBackupException(tr("The file could not be opened.", "Nie udało się otworzyć pliku."))
+        input.use {
+            it.mark(4)
+            val head = ByteArray(4).also { bytes -> it.read(bytes) }
+            it.reset()
+            val text = if (isZip(head)) {
+                readArchive(it, staging) ?: throw InvalidBackupException(tr("This file is not a GymTracker backup.", "To nie jest kopia zapasowa GymTrackera."))
+            } else {
+                it.readBytes().decodeToString()
+            }
+            if (text.trimStart('\uFEFF', ' ', '\n', '\r', '\t').startsWith("{")) ImportFile.Backup(decodeBackup(text)) else ImportFile.Csv(text)
+        }
+    }
+
+    fun forgetOpened() {
+        staging.deleteRecursively()
+    }
+
+    private fun hasPhoto(name: String?) = photos.exists(name) || (!name.isNullOrEmpty() && '/' !in name && File(staging, "photos/$name").exists())
+
+    private fun moveStagedImages() {
+        fun move(folder: String, target: (String) -> File) = File(staging, folder).listFiles().orEmpty().forEach { file ->
+            if (!target(file.name).exists()) file.copyTo(target(file.name))
+        }
+        move("photos", photos::photo)
+        move("avatars", photos::avatar)
+        staging.deleteRecursively()
+    }
 
     suspend fun preview(bundle: Bundle, replace: Boolean): ImportPreview = withContext(Dispatchers.IO) {
         val sql = db.openHelper.readableDatabase
@@ -140,8 +191,11 @@ class TransferRepository @Inject constructor(
             enforceSingles(sql, activePlan, running)
             notes
         }
+        moveStagedImages()
         val importable = bundle.settings.filterKeys { it in SettingKeys.all }
         if (importable.isNotEmpty()) settings.setAll(importable)
+        // Workouts from the file can be older than the last copy sent to Health Connect.
+        settings.setRaw(DeviceKeys.HEALTH_LAST_WRITE, "0")
         recompute()
         warnings
     }
@@ -241,7 +295,7 @@ class TransferRepository @Inject constructor(
                     target(id)?.let { row + ("exercise_id" to it) }
                 }
                 "progress_photo" -> rows.filter { row ->
-                    photos.exists(row["file_name"] as? String).also { if (!it) missingPhotos++ }
+                    hasPhoto(row["file_name"] as? String).also { if (!it) missingPhotos++ }
                 }
                 else -> rows
             }
@@ -253,7 +307,7 @@ class TransferRepository @Inject constructor(
         val warnings = buildList {
             if (recreated.isNotEmpty()) add(if (recreated.size == 1) tr("1 exercise is not in the library and will be added as a custom exercise.", "1 ćwiczenia nie ma w bibliotece, zostanie dodane jako własne.") else tr("${recreated.size} exercises are not in the library and will be added as custom exercises.", "Ćwiczenia spoza biblioteki, które zostaną dodane jako własne: ${recreated.size}."))
             if (dropped > 0) add(tr("$dropped plan or note entries point to exercises that no longer exist and will be skipped.", "Wpisy planów lub notatek do ćwiczeń, które już nie istnieją, zostaną pominięte: $dropped."))
-            if (missingPhotos > 0) add(tr("$missingPhotos progress photos are listed but the image files are not part of a backup file.", "Zdjęcia postępów bez plików w tej kopii: $missingPhotos."))
+            if (missingPhotos > 0) add(tr("$missingPhotos progress photos are listed but this backup has no image files. A full backup (ZIP) includes them.", "Zdjęcia, których plików nie ma w tej kopii: $missingPhotos. Zawiera je pełna kopia (ZIP)."))
         }
         return tables to warnings
     }
