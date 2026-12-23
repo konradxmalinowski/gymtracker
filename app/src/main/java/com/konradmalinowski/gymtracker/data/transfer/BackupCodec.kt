@@ -171,3 +171,14 @@ fun encodeBackup(bundle: Bundle, appVersion: String, now: Long): String {
         "data" to JsonObject(data),
     ).toString()
 }
+
+/** Deleted rows, discarded workouts and everything inside them. A backup carries them, but a preview that counts them looks wrong. */
+fun hiddenIds(tables: Map<String, List<Row>>): Set<Any?> {
+    val hidden = mutableSetOf<Any?>()
+    // TABLES lists parents before their children.
+    for (spec in TABLES) for (row in tables[spec.name].orEmpty()) {
+        val parents = listOfNotNull(row["session_id"], row["session_exercise_id"], row["plan_id"].takeIf { spec.name == "plan_day" }, row["plan_day_id"].takeIf { spec.name == "plan_day_exercise" })
+        if (row["deleted_at"] != null || row["status"] == "discarded" || parents.any { it in hidden }) hidden += row["id"]
+    }
+    return hidden - null
+}

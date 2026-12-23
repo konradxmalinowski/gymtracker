@@ -192,7 +192,7 @@ private fun LazyItemScope.ExerciseHead(
             Text(item.name, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium)
             val target = ui.targets[item.entry.exerciseId]?.text()?.let { tr("Target $it", "Cel $it") }
             val rest = item.entry.restSecondsOverride?.let { tr("rest ${formatClock(it)}", "przerwa ${formatClock(it)}") }
-            val line = listOfNotNull(tr("Superset", "Superseria").takeIf { inSuperset }, target, rest.takeIf { live }).joinToString(", ").replace(tr("Superset, Target", "Superseria, cel"), tr("Superset, target", "Superseria, cel"))
+            val line = listOfNotNull(tr("Superset", "Superseria").takeIf { inSuperset }, target, rest.takeIf { live }).joinToString(", ").replace(tr("Superset, Target", "Superseria, Cel"), tr("Superset, target", "Superseria, cel"))
             if (upNext) Text(tr("Next in the superset", "Teraz w superserii"), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
             if (line.isNotEmpty()) Text(line, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }

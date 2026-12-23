@@ -4,6 +4,7 @@ import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -17,11 +18,16 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
@@ -157,7 +163,11 @@ fun BackupScreen(vm: BackupViewModel, onBack: () -> Unit) {
     val csv = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/csv")) { it?.let { uri -> vm.export(uri, ExportKind.CSV) } }
     val open = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { it?.let(vm::open) }
     Page(tr("Backup and import", "Kopia i import"), onBack) { padding ->
-        Column(Modifier.verticalScroll(rememberScrollState()).padding(padding.plusBottom())) {
+        val scroll = rememberScrollState()
+        var importTop by remember { mutableIntStateOf(0) }
+        // The answer to a chosen file appears below the last row, often off screen.
+        LaunchedEffect(ui.preview != null, ui.error) { if (ui.preview != null || ui.error != null) scroll.animateScrollTo(importTop) }
+        Column(Modifier.verticalScroll(scroll).padding(padding.plusBottom())) {
             if (ui.busy) LinearProgressIndicator(Modifier.fillMaxWidth().semantics { contentDescription = tr("Working", "Trwa przetwarzanie") })
             Section(tr("Weekly backup", "Cotygodniowa kopia"))
             SwitchEntry(
@@ -179,7 +189,7 @@ fun BackupScreen(vm: BackupViewModel, onBack: () -> Unit) {
             Entry(tr("Data only (JSON)", "Same dane (JSON)"), supporting = tr("A small text file with everything except photos.", "Mały plik tekstowy, wszystko oprócz zdjęć."), onClick = { if (!ui.busy) json.launch("gymtracker-$today.json") })
             Rule(GUTTER)
             Entry(tr("Workouts (CSV)", "Treningi (CSV)"), supporting = tr("One row per set, for a spreadsheet.", "Jeden wiersz na serię, do arkusza kalkulacyjnego."), onClick = { if (!ui.busy) csv.launch("gymtracker-workouts-$today.csv") })
-            Section(tr("Import", "Import"))
+            Box(Modifier.onGloballyPositioned { importTop = it.positionInParent().y.toInt() }) { Section(tr("Import", "Import")) }
             Entry(tr("Choose a file", "Wybierz plik"), supporting = tr("A GymTracker backup (ZIP or JSON) or a CSV of workouts. You see what changes before anything is saved.", "Kopia GymTrackera (ZIP lub JSON) albo plik CSV z treningami. Przed zapisem zobaczysz, co się zmieni."), onClick = { if (!ui.busy) open.launch(arrayOf("application/zip", "application/x-zip-compressed", "application/json", "text/*", "application/octet-stream", "application/vnd.ms-excel")) })
             ui.error?.let { Text(it, Modifier.padding(horizontal = GUTTER, vertical = 8.dp).semantics { liveRegion = LiveRegionMode.Polite }, color = MaterialTheme.colorScheme.error) }
             Warnings(ui.warnings)

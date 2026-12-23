@@ -65,6 +65,7 @@ object DeviceKeys {
     const val HEALTH_WRITE = "device.healthWriteWorkouts"
     const val HEALTH_WEIGHT = "device.healthReadWeight"
     const val HEALTH_LAST_WRITE = "device.healthLastWrite"
+    const val HEALTH_DELETED = "device.healthDeleted"
 }
 
 val REST_RANGE = 5..1800

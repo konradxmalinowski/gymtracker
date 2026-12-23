@@ -65,9 +65,14 @@ class HealthSync @Inject constructor(
     }
 
     private suspend fun writeWorkouts() {
+        val client = HealthConnectClient.getOrCreate(context)
+        val deleted = settings.healthDeleted()
+        if (deleted.isNotEmpty()) {
+            deleted.chunked(BATCH).forEach { client.deleteRecords(ExerciseSessionRecord::class, emptyList(), it) }
+            settings.clearHealthDeletes(deleted)
+        }
         val since = settings.internalValue(DeviceKeys.HEALTH_LAST_WRITE)?.toLongOrNull() ?: 0
         val changed = db.workouts().changedSince(since).ifEmpty { return }
-        val client = HealthConnectClient.getOrCreate(context)
         val (current, gone) = changed.partition { it.deletedAt == null && it.status == "completed" }
         current.mapNotNull(::record).chunked(BATCH).forEach { client.insertRecords(it) }
         gone.map { it.id }.chunked(BATCH).forEach { client.deleteRecords(ExerciseSessionRecord::class, emptyList(), it) }

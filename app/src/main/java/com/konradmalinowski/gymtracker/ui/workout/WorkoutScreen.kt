@@ -124,7 +124,7 @@ fun WorkoutScreen(
 
     Page(
         title = session.title,
-        subtitle = (if (session.isDeload) tr("Deload, ", "Deload, ") else "") + if (done == 0) tr("Nothing logged yet", "Nic jeszcze nie zapisano") else tr("${count(done, Noun.SET)}, ${settings.weightUnit.volume(volume)}", "${count(done, Noun.SET)}, ${settings.weightUnit.volume(volume)}"),
+        subtitle = (if (session.isDeload) "Deload, " else "") + if (done == 0) tr("Nothing logged yet", "Nic jeszcze nie zapisano").let { if (session.isDeload) it.replaceFirstChar(Char::lowercase) else it } else tr("${count(done, Noun.SET)}, ${settings.weightUnit.volume(volume)}", "${count(done, Noun.SET)}, ${settings.weightUnit.volume(volume)}"),
         onBack = onBack,
         actions = {
             Button({ finishing = true }, shape = MaterialTheme.shapes.small) { Text(tr("Finish", "Zakończ")) }

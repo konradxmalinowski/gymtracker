@@ -52,6 +52,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.konradmalinowski.gymtracker.data.settings.REST_RANGE
 import com.konradmalinowski.gymtracker.domain.APP_LOCALE
+import com.konradmalinowski.gymtracker.domain.WEEKDAY_TINY
 import com.konradmalinowski.gymtracker.domain.formatClock
 import com.konradmalinowski.gymtracker.domain.hasDay
 import com.konradmalinowski.gymtracker.domain.parseClock
@@ -154,7 +155,7 @@ fun WeekdayPicker(mask: Int, modifier: Modifier = Modifier, onChange: (Int) -> U
             icon = {},
             contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp),
             modifier = Modifier.semantics { contentDescription = name },
-        ) { Text(name.take(2), Modifier.clearAndSetSemantics {}, maxLines = 1) }
+        ) { Text(WEEKDAY_TINY[index], Modifier.clearAndSetSemantics {}, maxLines = 1) }
     }
 }
 

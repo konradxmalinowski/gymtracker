@@ -157,8 +157,10 @@ fun PlanScreen(vm: PlanViewModel, onBack: () -> Unit, openDay: (String) -> Unit,
                         day.lastDone != null -> tr("Last done ${day.lastDone.toLocalDate().relative().lowercase()}", "Ostatnio ${day.lastDone.toLocalDate().relative().lowercase()}")
                         else -> null
                     }
+                    val weekdays = day.weekdays.takeIf { it != 0 }?.weekdaysLabel()
+                    val schedule = if (weekdays != null && status != null) "$weekdays, ${status.replaceFirstChar { it.lowercase() }}" else weekdays ?: status
                     Entry(
-                        day.name, supporting = listOfNotNull(listOfNotNull(day.weekdays.takeIf { it != 0 }?.weekdaysLabel(), status).joinToString(", ").ifEmpty { null }, day.exerciseNames ?: tr("No exercises yet", "Nie ma jeszcze ćwiczeń")).joinToString("\n"), onClick = { openDay(day.id) },
+                        day.name, supporting = listOfNotNull(schedule, day.exerciseNames ?: tr("No exercises yet", "Nie ma jeszcze ćwiczeń")).joinToString("\n"), onClick = { openDay(day.id) },
                         trailing = {
                             OverflowMenu(
                                 listOf(

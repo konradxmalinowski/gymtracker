@@ -6,14 +6,15 @@ Offline workout log for Android. Plans, sets, rest timer, records, body measurem
 
 ## What it does
 
-- Workouts from a plan or from scratch, with last time's values, a suggested next step, supersets, warm-up and drop sets, plate calculator and a rest timer that keeps running in the background
+- Workouts from a plan or from scratch, with last time's values, a suggested next step, supersets, warm-up and drop sets, plate calculator, stopwatch and a rest timer that keeps running in the background
 - Exercise library with pictures, search and filters, plus your own exercises
-- Training plans split into days
-- Records, estimated one-rep max, volume charts and a workout calendar
+- Training plans split into days with their own weekdays, ready-made plans, deload weeks, and plans shared as a file
+- Records, estimated one-rep max, volume charts, weekly sets per muscle, goals and a workout calendar
 - Body weight, measurements and progress photos with side-by-side comparison
 - Daily goals and reminders you can answer from the notification
-- JSON backup and import, CSV export
-- Light and dark theme, kilograms or pounds
+- Weekly automatic backup, ZIP or JSON backup and import, CSV export
+- Home screen widget, optional Health Connect sync
+- English and Polish, light and dark theme, kilograms or pounds
 
 ## Updating from the Expo version (1.x)
 

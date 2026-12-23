@@ -163,16 +163,18 @@ interface PlanDao {
 
     @Query(
         """
-        SELECT d.id, d.plan_id, d.name, d.weekdays, COUNT(x.id) AS exercise_count,
-               GROUP_CONCAT($TITLE, ', ') AS exercise_names,
+        SELECT d.id, d.plan_id, d.name, d.weekdays,
+               (SELECT COUNT(*) FROM plan_day_exercise x WHERE x.plan_day_id = d.id AND x.deleted_at IS NULL) AS exercise_count,
+               (SELECT GROUP_CONCAT(title, ', ') FROM
+                  (SELECT $TITLE AS title FROM plan_day_exercise x
+                   JOIN exercise e ON e.id = x.exercise_id
+                   LEFT JOIN exercise_user_data u ON u.exercise_id = x.exercise_id
+                   WHERE x.plan_day_id = d.id AND x.deleted_at IS NULL ORDER BY x.sort_order)) AS exercise_names,
                (SELECT MAX(s.started_at) FROM workout_session s
                 WHERE s.plan_day_id = d.id AND s.status = 'completed' AND s.deleted_at IS NULL) AS last_done
         FROM plan_day d
-        LEFT JOIN (SELECT * FROM plan_day_exercise WHERE deleted_at IS NULL ORDER BY sort_order) x ON x.plan_day_id = d.id
-        LEFT JOIN exercise e ON e.id = x.exercise_id
-        LEFT JOIN exercise_user_data u ON u.exercise_id = x.exercise_id
         WHERE d.plan_id = :planId AND d.deleted_at IS NULL
-        GROUP BY d.id ORDER BY d.sort_order, d.created_at
+        ORDER BY d.sort_order, d.created_at
         """,
     )
     fun observeDays(planId: String): Flow<List<PlanDayRow>>
@@ -326,6 +328,9 @@ interface WorkoutDao {
     @Update suspend fun updateSession(row: SessionEntity)
     @Upsert suspend fun upsertExercises(rows: List<SessionExerciseEntity>)
     @Upsert suspend fun upsertSets(rows: List<SetEntity>)
+
+    @Query("SELECT id FROM workout_session WHERE status = 'completed'")
+    suspend fun completedIds(): List<String>
 
     @Query("DELETE FROM workout_session WHERE id = :id")
     suspend fun deleteSession(id: String)

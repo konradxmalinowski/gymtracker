@@ -48,6 +48,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Density
@@ -117,6 +118,7 @@ fun GymApp(vm: MainViewModel, active: SessionEntity?) {
     val current = TOP_LEVEL.firstOrNull { top -> entry?.destination?.hasRoute(top.route::class) == true }
     val suite = NavigationSuiteScaffoldDefaults.calculateFromAdaptiveInfo(currentWindowAdaptiveInfo())
     val snackbar = remember { SnackbarHostState() }
+    val narrow = LocalConfiguration.current.screenWidthDp < 400
     val inWorkout = entry?.destination?.hasRoute<WorkoutRoute>() == true
 
     LaunchedEffect(Unit) {
@@ -148,7 +150,7 @@ fun GymApp(vm: MainViewModel, active: SessionEntity?) {
                 item(on, { nav.openTop(top.route) }, { Icon(if (on) top.selected else top.icon, null) }, label = {
                     // Five labels share the width, so they stop growing before they get cut.
                     val density = LocalDensity.current
-                    CompositionLocalProvider(LocalDensity provides Density(density.density, density.fontScale.coerceAtMost(1.15f))) { Text(top.label, maxLines = 1) }
+                    CompositionLocalProvider(LocalDensity provides Density(density.density, density.fontScale.coerceAtMost(if (narrow) 1f else 1.15f))) { Text(top.label, maxLines = 1, softWrap = false) }
                 })
             }
         },

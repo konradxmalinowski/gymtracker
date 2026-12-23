@@ -184,6 +184,19 @@ class ImprovementsTest {
     }
 
     @Test
+    fun `import preview leaves out deleted and discarded entries`() {
+        val tables = mapOf(
+            "workout_session" to listOf(mapOf("id" to "s1", "status" to "completed", "plan_day_id" to "d1"), mapOf("id" to "s2", "status" to "discarded")),
+            "session_exercise" to listOf(mapOf("id" to "e1", "session_id" to "s1"), mapOf("id" to "e2", "session_id" to "s2")),
+            "workout_set" to listOf(mapOf("id" to "x1", "session_exercise_id" to "e1"), mapOf("id" to "x2", "session_exercise_id" to "e2")),
+            "plan" to listOf(mapOf("id" to "p1", "deleted_at" to 5L)),
+            "plan_day" to listOf(mapOf("id" to "d1", "plan_id" to "p1")),
+        )
+        assertTrue(tables.keys.all { name -> TABLES.any { it.name == name } })
+        assertEquals("a workout outlives its deleted plan", setOf("s2", "e2", "x2", "p1", "d1"), hiddenIds(tables))
+    }
+
+    @Test
     fun `polish plurals`() {
         AppLanguage.polish = true
         assertEquals(listOf("1 seria", "2 serie", "5 serii", "12 serii", "22 serie", "112 serii"), listOf(1, 2, 5, 12, 22, 112).map { count(it, Noun.SET) })

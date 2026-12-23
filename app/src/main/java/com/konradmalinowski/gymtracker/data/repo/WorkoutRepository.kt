@@ -485,11 +485,14 @@ class WorkoutRepository @Inject constructor(
         dao.exercises(sessionId).map { it.exerciseId }.distinct().forEach { records.rebuild(it) }
     }
 
-    suspend fun delete(sessionId: String) = db.withTransaction {
-        val exercises = dao.exercises(sessionId).map { it.exerciseId }.distinct()
-        dao.deleteSession(sessionId)
-        exercises.forEach { records.rebuild(it) }
-        dao.refreshLastPerformed()
+    suspend fun delete(sessionId: String) {
+        db.withTransaction {
+            val exercises = dao.exercises(sessionId).map { it.exerciseId }.distinct()
+            dao.deleteSession(sessionId)
+            exercises.forEach { records.rebuild(it) }
+            dao.refreshLastPerformed()
+        }
+        settings.queueHealthDeletes(listOf(sessionId))
     }
 
     suspend fun rename(sessionId: String, title: String) = editSession(sessionId) { it.copy(title = title.trim().ifEmpty { it.title }) }

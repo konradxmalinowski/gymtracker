@@ -127,7 +127,7 @@ fun SetTableHead(tracking: TrackingType, live: Boolean) {
         if (live) Head(tr("Last time", "Ostatnio"), LAST_WEIGHT, TextAlign.Start)
         if (tracking.hasDistance) Head("km")
         if (tracking.hasWeight) Head(if (tracking.isBodyweight) "+${unit.label}" else unit.label)
-        if (tracking.hasReps) Head(tr("Reps", "Powtórzenia"))
+        if (tracking.hasReps) Head(tr("Reps", "Powt."))
         if (tracking.hasDuration) Head(tr("Time", "Czas"))
         if (live && tracking.hasStopwatch) Box(Modifier.width(48.dp))
         Box(Modifier.width(48.dp))

@@ -165,15 +165,17 @@ class TransferRepository @Inject constructor(
     suspend fun preview(bundle: Bundle, replace: Boolean): ImportPreview = withContext(Dispatchers.IO) {
         val sql = db.openHelper.readableDatabase
         val (tables, warnings) = resolve(bundle)
+        val hidden = hiddenIds(tables)
         val counts = TABLES.filter { it.label != null }.mapNotNull { spec ->
             val rows = tables[spec.name].orEmpty().ifEmpty { return@mapNotNull null }
-            if (replace) return@mapNotNull ImportCount(spec.label!!, rows.size, 0, 0)
+            val shown = rows.filter { it["id"] == null || it["id"] !in hidden }
+            if (replace) return@mapNotNull if (shown.isEmpty()) null else ImportCount(spec.label!!, shown.size, 0, 0)
             val stamps = existingStamps(sql, spec)
             val states = rows.groupingBy { row ->
                 val local = stamps[spec.keys.map { row[it] }]
-                if (local == null) "create" else if (row.stamp(spec) > local) "update" else "same"
+                if (local == null) (if (row in shown) "create" else "hidden") else if (row.stamp(spec) > local) "update" else "same"
             }.eachCount()
-            ImportCount(spec.label!!, states["create"] ?: 0, states["update"] ?: 0, states["same"] ?: 0)
+            ImportCount(spec.label!!, states["create"] ?: 0, states["update"] ?: 0, states["same"] ?: 0).takeIf { it.create + it.update + it.unchanged > 0 }
         }
         ImportPreview(counts, warnings, bundle.exportedAt)
     }
@@ -181,6 +183,7 @@ class TransferRepository @Inject constructor(
     /** Merge keeps whichever version of a row is newer. Replace saves a backup first, then clears everything. */
     suspend fun import(bundle: Bundle, replace: Boolean): List<String> = withContext(Dispatchers.IO) {
         if (replace) saveSafetyBackup()
+        val replaced = if (replace) db.workouts().completedIds() else emptyList()
         val warnings = db.withTransaction {
             val sql = db.openHelper.writableDatabase
             val (tables, notes) = resolve(bundle)
@@ -195,6 +198,7 @@ class TransferRepository @Inject constructor(
         val importable = bundle.settings.filterKeys { it in SettingKeys.all }
         if (importable.isNotEmpty()) settings.setAll(importable)
         // Workouts from the file can be older than the last copy sent to Health Connect.
+        settings.queueHealthDeletes(replaced)
         settings.setRaw(DeviceKeys.HEALTH_LAST_WRITE, "0")
         recompute()
         warnings

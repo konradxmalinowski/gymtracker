@@ -140,7 +140,7 @@ fun SettingsScreen(vm: SettingsViewModel, onBack: () -> Unit, openBackup: () -> 
                 Segments(LanguageChoice.entries, language, { it.label }) { if (it != language && LanguageChoice.set(context, it)) activity?.recreate() }
             }
             Hint(tr("Exercise instructions are available in English only.", "Instrukcje wykonania ćwiczeń są tylko po angielsku."))
-            Segments(ThemeMode.entries, settings.theme, { it.label }, inset) { vm.set(SettingKeys.THEME, it.key) }
+            Choice(tr("Theme", "Motyw")) { Segments(ThemeMode.entries, settings.theme, { it.label }) { vm.set(SettingKeys.THEME, it.key) } }
             SwitchEntry(tr("Vibrate on touch", "Wibracja przy dotyku"), settings.haptics, tr("A short tick when you complete a set", "Krótki impuls po zaliczeniu serii")) { vm.set(SettingKeys.HAPTICS, it) }
 
             Section(tr("Units", "Jednostki"))
@@ -199,7 +199,7 @@ fun SettingsScreen(vm: SettingsViewModel, onBack: () -> Unit, openBackup: () -> 
             HealthSection(vm)
 
             Section(tr("Data", "Dane"))
-            Entry(tr("Backup and import", "Kopia i import"), supporting = tr("Export to JSON or CSV, move to another phone", "Kopie, eksport i przenoszenie na inny telefon"), onClick = openBackup)
+            Entry(tr("Backup and import", "Kopia i import"), supporting = tr("Copies, export and moving to another phone", "Kopie, eksport i przenoszenie na inny telefon"), onClick = openBackup)
             Section(tr("About", "O aplikacji"))
             val version = remember { context.packageManager.getPackageInfo(context.packageName, 0).versionName }
             Entry("GymTracker $version", supporting = tr("Works offline. No account, ads or tracking.", "Działa bez internetu. Bez konta, reklam i śledzenia."))

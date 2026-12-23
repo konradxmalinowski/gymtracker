@@ -17,6 +17,7 @@ import com.konradmalinowski.gymtracker.data.repo.PlanRepository
 import com.konradmalinowski.gymtracker.data.repo.RecordRepository
 import com.konradmalinowski.gymtracker.data.repo.WorkoutRepository
 import com.konradmalinowski.gymtracker.data.settings.SettingKeys
+import com.konradmalinowski.gymtracker.data.settings.DeviceKeys
 import com.konradmalinowski.gymtracker.data.settings.SettingsRepository
 import com.konradmalinowski.gymtracker.data.transfer.ImportFile
 import com.konradmalinowski.gymtracker.data.transfer.PlanFile
@@ -33,6 +34,7 @@ import com.konradmalinowski.gymtracker.domain.WeightUnit
 import com.konradmalinowski.gymtracker.domain.readyPlans
 import java.io.File
 import java.time.LocalDate
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
@@ -185,6 +187,23 @@ class DataTest {
     }
 
     @Test
+    fun deletedWorkoutsWaitForHealthConnect() = runBlocking {
+        seed()
+        settings.clearHealthDeletes(settings.healthDeleted())
+        settings.setRaw(DeviceKeys.HEALTH_LAST_WRITE, "1")
+        val first = trainOnce()
+        workouts.delete(first)
+        assertEquals(setOf(first), settings.healthDeleted())
+
+        val second = trainOnce()
+        transfer.import(decodeBackup(transfer.exportJson()), replace = true)
+        assertEquals(setOf(first, second), settings.healthDeleted())
+        assertEquals("0", settings.internalValue(DeviceKeys.HEALTH_LAST_WRITE))
+        settings.clearHealthDeletes(setOf(first))
+        assertEquals(setOf(second), settings.healthDeleted())
+    }
+
+    @Test
     fun backupRestoresOnAnotherPhone() = runBlocking {
         seed()
         trainOnce()
@@ -296,6 +315,8 @@ class DataTest {
             val days = db.plans().days(id)
             assertEquals(ready.days.map { it.exercises.size }, days.map { db.plans().dayExercises(it.id).size })
             assertEquals(ready.days.map { it.weekdays }, days.map { it.weekdays })
+            val shown = db.plans().observeDays(id).first()
+            assertEquals("listed in plan order", days.map { day -> db.plans().observeDayExercises(day.id).first().joinToString { it.name } }, shown.map { it.exerciseNames })
             val file = decodePlan(encodePlan(plans.toFile(id)!!))
             assertEquals(file, plans.toFile(plans.addFile(file)))
         }

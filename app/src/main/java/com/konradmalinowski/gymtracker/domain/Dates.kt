@@ -18,6 +18,9 @@ private val WEEKDAYS_EN = listOf("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"
 private val WEEKDAYS_PL = listOf("Pon", "Wt", "Śr", "Czw", "Pt", "Sob", "Nd")
 val WEEKDAY_SHORT get() = if (AppLanguage.polish) WEEKDAYS_PL else WEEKDAYS_EN
 
+/** Two letters each, for seven buttons in one row. */
+val WEEKDAY_TINY get() = if (AppLanguage.polish) listOf("Pn", "Wt", "Śr", "Cz", "Pt", "So", "Nd") else WEEKDAYS_EN.map { it.take(2) }
+
 fun Long.toLocalDate(zone: ZoneId = ZoneId.systemDefault()): LocalDate = Instant.ofEpochMilli(this).atZone(zone).toLocalDate()
 fun Long.clockTime(zone: ZoneId = ZoneId.systemDefault()): String = Instant.ofEpochMilli(this).atZone(zone).format(hourMinute)
 fun LocalDate.monday(): LocalDate = with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
