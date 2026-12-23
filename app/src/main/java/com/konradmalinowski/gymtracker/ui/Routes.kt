@@ -12,8 +12,8 @@ import kotlinx.serialization.Serializable
 @Serializable data class SessionRoute(val sessionId: String, val justFinished: Boolean = false)
 @Serializable data class ExerciseRoute(val exerciseId: String)
 @Serializable data class ExerciseFormRoute(val exerciseId: String? = null)
-/** Exactly one of the two targets is set. */
-@Serializable data class PickerRoute(val sessionId: String? = null, val planDayId: String? = null)
+/** Exactly one of the targets is set. */
+@Serializable data class PickerRoute(val sessionId: String? = null, val planDayId: String? = null, val swapEntryId: String? = null)
 @Serializable data class PlanRoute(val planId: String)
 @Serializable data class PlanDayRoute(val dayId: String)
 @Serializable data class GoalFormRoute(val goalId: String? = null)

@@ -33,6 +33,7 @@ import com.konradmalinowski.gymtracker.data.repo.isDone
 import com.konradmalinowski.gymtracker.data.repo.target
 import com.konradmalinowski.gymtracker.domain.parseDecimal
 import com.konradmalinowski.gymtracker.domain.sentenceCase
+import com.konradmalinowski.gymtracker.domain.tr
 import com.konradmalinowski.gymtracker.domain.trimNumber
 import com.konradmalinowski.gymtracker.ui.components.GUTTER
 import com.konradmalinowski.gymtracker.ui.components.TextDialog
@@ -40,7 +41,7 @@ import com.konradmalinowski.gymtracker.ui.components.decimalKeyboard
 import com.konradmalinowski.gymtracker.ui.components.toggle
 import com.konradmalinowski.gymtracker.ui.workout.name
 
-fun GoalEntity.progressText(progress: Double) = if (goalType == GOAL_BOOLEAN) null else "${trimNumber(progress)} of ${trimNumber(target)}${unit?.let { " $it" }.orEmpty()}"
+fun GoalEntity.progressText(progress: Double) = if (goalType == GOAL_BOOLEAN) null else tr("${trimNumber(progress)} of ${trimNumber(target)}${unit?.let { " $it" }.orEmpty()}", "${trimNumber(progress)} z ${trimNumber(target)}${unit?.let { " $it" }.orEmpty()}")
 
 /** One goal for one day. The control on the right always matches the kind of goal. */
 @Composable
@@ -50,7 +51,7 @@ fun GoalRow(goal: GoalEntity, progress: Double, onSet: (Double) -> Unit, menu: (
     var typing by rememberSaveable { mutableStateOf(false) }
     Row(
         Modifier.fillMaxWidth()
-            .then(if (yesNo) Modifier.toggle(done, true, Role.Checkbox) { onSet(if (it) 1.0 else 0.0) } else Modifier.clickable(onClickLabel = "Enter a value") { typing = true })
+            .then(if (yesNo) Modifier.toggle(done, true, Role.Checkbox) { onSet(if (it) 1.0 else 0.0) } else Modifier.clickable(onClickLabel = tr("Enter a value", "Podaj wartość")) { typing = true })
             .heightIn(min = 60.dp).padding(start = GUTTER, end = if (menu == null) 8.dp else 0.dp),
         Arrangement.spacedBy(12.dp), Alignment.CenterVertically,
     ) {
@@ -58,23 +59,23 @@ fun GoalRow(goal: GoalEntity, progress: Double, onSet: (Double) -> Unit, menu: (
         Column(Modifier.weight(1f).padding(vertical = 8.dp)) {
             Text(goal.name, style = MaterialTheme.typography.bodyLarge)
             goal.progressText(progress)?.let {
-                Text(if (done) "$it, done" else it, style = MaterialTheme.typography.bodyMedium, color = if (done) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(if (done) tr("$it, done", "$it, zrobione") else it, style = MaterialTheme.typography.bodyMedium, color = if (done) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
         when {
             yesNo -> Checkbox(done, null, Modifier.padding(12.dp), colors = CheckboxDefaults.colors(checkedColor = MaterialTheme.colorScheme.tertiary, checkmarkColor = MaterialTheme.colorScheme.onTertiary))
             goal.goalType == GOAL_COUNTER -> Row {
-                IconButton({ onSet((progress - 1).coerceAtLeast(0.0)) }, enabled = progress > 0) { Icon(Icons.Outlined.Remove, "One less, ${goal.name}") }
-                IconButton({ onSet(progress + 1) }) { Icon(Icons.Outlined.Add, "One more, ${goal.name}") }
+                IconButton({ onSet((progress - 1).coerceAtLeast(0.0)) }, enabled = progress > 0) { Icon(Icons.Outlined.Remove, tr("One less, ${goal.name}", "O jeden mniej, ${goal.name}")) }
+                IconButton({ onSet(progress + 1) }) { Icon(Icons.Outlined.Add, tr("One more, ${goal.name}", "O jeden więcej, ${goal.name}")) }
             }
-            else -> IconButton({ typing = true }) { Icon(Icons.Outlined.Edit, "Enter a value for ${goal.name}") }
+            else -> IconButton({ typing = true }) { Icon(Icons.Outlined.Edit, tr("Enter a value for ${goal.name}", "Podaj wartość: ${goal.name}")) }
         }
         menu?.invoke()
     }
     if (typing) {
         TextDialog(
-            goal.name, goal.unit?.sentenceCase() ?: "Amount", if (progress > 0) trimNumber(progress) else "", { typing = false },
-            keyboard = decimalKeyboard, help = "Target ${trimNumber(goal.target)}${goal.unit?.let { " $it" }.orEmpty()}",
+            goal.name, goal.unit?.sentenceCase() ?: tr("Amount", "Ilość"), if (progress > 0) trimNumber(progress) else "", { typing = false },
+            keyboard = decimalKeyboard, help = tr("Target ${trimNumber(goal.target)}${goal.unit?.let { " $it" }.orEmpty()}", "Cel ${trimNumber(goal.target)}${goal.unit?.let { " $it" }.orEmpty()}"),
         ) { text -> parseDecimal(text)?.let(onSet) }
     }
 }

@@ -9,6 +9,10 @@ import androidx.room.Update
 import androidx.room.Upsert
 import kotlinx.coroutines.flow.Flow
 
+/** Own name first, then the Polish one while the app is in Polish. Needs `e` = exercise and `u` = exercise_user_data. */
+private const val TITLE =
+    "COALESCE(u.display_name_override, (SELECT e.name_pl FROM language WHERE polish = 1), e.name_en)"
+
 data class ExerciseRow(
     val id: String,
     @ColumnInfo(name = "display_name") val name: String,
@@ -30,7 +34,7 @@ data class ExerciseRow(
 interface ExerciseDao {
     @Query(
         """
-        SELECT e.id, COALESCE(u.display_name_override, e.name_en) AS display_name, e.name_search, e.source, e.category,
+        SELECT e.id, $TITLE AS display_name, e.name_search, e.source, e.category,
                e.mechanic, e.level, e.equipment_slug, e.body_part, e.tracking_type, e.images,
                COALESCE(u.is_favorite, 0) AS is_favorite, u.last_performed_at,
                (SELECT GROUP_CONCAT(m.muscle_slug, '|') FROM exercise_muscle m
@@ -116,6 +120,7 @@ data class PlanDayRow(
     @ColumnInfo(name = "exercise_count") val exerciseCount: Int,
     @ColumnInfo(name = "exercise_names") val exerciseNames: String?,
     @ColumnInfo(name = "last_done") val lastDone: Long?,
+    val weekdays: Int = 0,
 )
 
 data class PlanExerciseRow(
@@ -158,16 +163,18 @@ interface PlanDao {
 
     @Query(
         """
-        SELECT d.id, d.plan_id, d.name, COUNT(x.id) AS exercise_count,
-               GROUP_CONCAT(COALESCE(u.display_name_override, e.name_en), ', ') AS exercise_names,
+        SELECT d.id, d.plan_id, d.name, d.weekdays,
+               (SELECT COUNT(*) FROM plan_day_exercise x WHERE x.plan_day_id = d.id AND x.deleted_at IS NULL) AS exercise_count,
+               (SELECT GROUP_CONCAT(title, ', ') FROM
+                  (SELECT $TITLE AS title FROM plan_day_exercise x
+                   JOIN exercise e ON e.id = x.exercise_id
+                   LEFT JOIN exercise_user_data u ON u.exercise_id = x.exercise_id
+                   WHERE x.plan_day_id = d.id AND x.deleted_at IS NULL ORDER BY x.sort_order)) AS exercise_names,
                (SELECT MAX(s.started_at) FROM workout_session s
                 WHERE s.plan_day_id = d.id AND s.status = 'completed' AND s.deleted_at IS NULL) AS last_done
         FROM plan_day d
-        LEFT JOIN (SELECT * FROM plan_day_exercise WHERE deleted_at IS NULL ORDER BY sort_order) x ON x.plan_day_id = d.id
-        LEFT JOIN exercise e ON e.id = x.exercise_id
-        LEFT JOIN exercise_user_data u ON u.exercise_id = x.exercise_id
         WHERE d.plan_id = :planId AND d.deleted_at IS NULL
-        GROUP BY d.id ORDER BY d.sort_order, d.created_at
+        ORDER BY d.sort_order, d.created_at
         """,
     )
     fun observeDays(planId: String): Flow<List<PlanDayRow>>
@@ -183,7 +190,7 @@ interface PlanDao {
 
     @Query(
         """
-        SELECT x.id, x.exercise_id, COALESCE(u.display_name_override, e.name_en) AS name, e.images, e.tracking_type,
+        SELECT x.id, x.exercise_id, $TITLE AS name, e.images, e.tracking_type,
                x.sort_order, x.target_sets, x.target_rep_min, x.target_rep_max, x.target_rpe, x.rest_seconds,
                x.superset_group, x.note
         FROM plan_day_exercise x JOIN exercise e ON e.id = x.exercise_id
@@ -224,6 +231,9 @@ interface WorkoutDao {
     @Query("SELECT * FROM workout_session WHERE status = 'in_progress' LIMIT 1")
     suspend fun active(): SessionEntity?
 
+    @Query("SELECT * FROM workout_session WHERE updated_at > :since AND status <> 'in_progress' ORDER BY updated_at")
+    suspend fun changedSince(since: Long): List<SessionEntity>
+
     @Query("SELECT * FROM workout_session WHERE id = :id")
     fun observeSession(id: String): Flow<SessionEntity?>
 
@@ -233,9 +243,11 @@ interface WorkoutDao {
     @Query(
         """
         SELECT s.*,
-               (SELECT GROUP_CONCAT(exercise_name_snapshot, ', ') FROM
-                  (SELECT exercise_name_snapshot FROM session_exercise
-                   WHERE session_id = s.id AND deleted_at IS NULL ORDER BY sort_order)) AS exercise_names,
+               (SELECT GROUP_CONCAT(title, ', ') FROM
+                  (SELECT COALESCE($TITLE, x.exercise_name_snapshot) AS title FROM session_exercise x
+                   LEFT JOIN exercise e ON e.id = x.exercise_id
+                   LEFT JOIN exercise_user_data u ON u.exercise_id = x.exercise_id
+                   WHERE x.session_id = s.id AND x.deleted_at IS NULL ORDER BY x.sort_order)) AS exercise_names,
                (SELECT COUNT(DISTINCT exercise_id || record_type || IFNULL(rep_bucket, '')) FROM personal_record r
                 WHERE r.session_id = s.id AND r.previous_value IS NOT NULL) AS record_count
         FROM workout_session s
@@ -269,12 +281,13 @@ interface WorkoutDao {
     @Query("SELECT * FROM workout_set WHERE id = :id")
     suspend fun set(id: String): SetEntity?
 
-    /** Working sets of the most recent finished workout that contains the exercise. */
+    /** Working sets of the most recent finished workout with the exercise. Deload weeks are skipped, they would drag the loads down. */
     @Query(
         """
         SELECT * FROM v_working_set WHERE exercise_id = :exerciseId AND set_type IN ('normal', 'failure')
           AND session_id = (SELECT session_id FROM v_working_set
                             WHERE exercise_id = :exerciseId AND set_type IN ('normal', 'failure') AND session_id <> :exceptSession
+                              AND session_id NOT IN (SELECT id FROM workout_session WHERE is_deload = 1)
                             ORDER BY performed_at DESC LIMIT 1)
         ORDER BY performed_at, id
         """,
@@ -315,6 +328,9 @@ interface WorkoutDao {
     @Update suspend fun updateSession(row: SessionEntity)
     @Upsert suspend fun upsertExercises(rows: List<SessionExerciseEntity>)
     @Upsert suspend fun upsertSets(rows: List<SetEntity>)
+
+    @Query("SELECT id FROM workout_session WHERE status = 'completed'")
+    suspend fun completedIds(): List<String>
 
     @Query("DELETE FROM workout_session WHERE id = :id")
     suspend fun deleteSession(id: String)
@@ -360,7 +376,7 @@ interface RecordDao {
 
     @Query(
         """
-        SELECT r.*, COALESCE(u.display_name_override, e.name_en) AS exercise_name
+        SELECT r.*, $TITLE AS exercise_name
         FROM personal_record r JOIN exercise e ON e.id = r.exercise_id
         LEFT JOIN exercise_user_data u ON u.exercise_id = r.exercise_id
         WHERE r.is_current = 1 ORDER BY r.achieved_at DESC
@@ -370,7 +386,7 @@ interface RecordDao {
 
     @Query(
         """
-        SELECT r.*, COALESCE(u.display_name_override, e.name_en) AS exercise_name
+        SELECT r.*, $TITLE AS exercise_name
         FROM personal_record r JOIN exercise e ON e.id = r.exercise_id
         LEFT JOIN exercise_user_data u ON u.exercise_id = r.exercise_id
         WHERE r.session_id = :sessionId AND r.previous_value IS NOT NULL ORDER BY r.achieved_at
@@ -397,6 +413,25 @@ data class SessionTotal(
     @ColumnInfo(name = "total_volume_kg") val volumeKg: Double?,
     @ColumnInfo(name = "total_sets") val sets: Int?,
 )
+
+data class MuscleSets(
+    @ColumnInfo(name = "muscle_slug") val muscle: String,
+    val role: String,
+    val sets: Int,
+)
+
+/** One finished working set, with what a progress check needs to know about it. */
+data class ProgressRow(
+    @ColumnInfo(name = "exercise_id") val exerciseId: String,
+    val name: String,
+    @ColumnInfo(name = "tracking_type") val trackingType: String,
+    @ColumnInfo(name = "session_id") val sessionId: String,
+    @ColumnInfo(name = "local_date") val date: String,
+    @ColumnInfo(name = "weight_kg") val weightKg: Double?,
+    val reps: Int?,
+    @ColumnInfo(name = "duration_seconds") val durationSeconds: Int?,
+)
+
 data class BodyPartTotal(
     @ColumnInfo(name = "body_part") val bodyPart: String?,
     val volume: Double,
@@ -422,12 +457,59 @@ interface StatsDao {
         """,
     )
     fun observeBodyParts(from: String): Flow<List<BodyPartTotal>>
+
+    @Query(
+        """
+        SELECT m.muscle_slug, m.role, COUNT(*) AS sets
+        FROM v_working_set v JOIN exercise_muscle m ON m.exercise_id = v.exercise_id
+        WHERE v.local_date >= :from AND v.set_type <> 'warmup'
+        GROUP BY m.muscle_slug, m.role
+        """,
+    )
+    fun observeMuscleSets(from: String): Flow<List<MuscleSets>>
+
+    @Query(
+        """
+        SELECT v.exercise_id, $TITLE AS name, e.tracking_type, v.session_id, v.local_date,
+               v.weight_kg, v.reps, v.duration_seconds
+        FROM v_working_set v JOIN exercise e ON e.id = v.exercise_id AND e.deleted_at IS NULL
+        LEFT JOIN exercise_user_data u ON u.exercise_id = e.id
+        WHERE v.local_date >= :from AND v.set_type IN ('normal', 'failure')
+          AND v.session_id NOT IN (SELECT id FROM workout_session WHERE is_deload = 1)
+        ORDER BY v.performed_at, v.id
+        """,
+    )
+    fun observeProgress(from: String): Flow<List<ProgressRow>>
+}
+
+@Dao
+interface TargetDao {
+    @Query("SELECT * FROM target WHERE exercise_id = :exerciseId AND deleted_at IS NULL LIMIT 1")
+    fun observeForExercise(exerciseId: String): Flow<TargetEntity?>
+
+    @Query("SELECT * FROM target WHERE metric = :metric AND deleted_at IS NULL LIMIT 1")
+    fun observeForMetric(metric: String): Flow<TargetEntity?>
+
+    @Query(
+        """
+        UPDATE target SET deleted_at = :now, updated_at = :now
+        WHERE deleted_at IS NULL AND exercise_id IS :exerciseId AND metric IS :metric
+        """,
+    )
+    suspend fun clear(exerciseId: String?, metric: String?, now: Long)
+
+    @Upsert suspend fun upsert(row: TargetEntity)
+
+    @Upsert suspend fun setLanguage(row: LanguageEntity)
 }
 
 @Dao
 interface BodyDao {
     @Query("SELECT * FROM body_metric_entry WHERE deleted_at IS NULL ORDER BY measured_at DESC")
     fun observeMetrics(): Flow<List<BodyMetricEntity>>
+
+    @Query("SELECT * FROM body_metric_entry WHERE id = :id")
+    suspend fun metric(id: String): BodyMetricEntity?
 
     @Upsert suspend fun upsertMetric(row: BodyMetricEntity)
 

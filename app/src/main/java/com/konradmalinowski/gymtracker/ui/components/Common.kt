@@ -1,5 +1,9 @@
 package com.konradmalinowski.gymtracker.ui.components
 
+import android.content.ClipData
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -68,6 +72,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import com.konradmalinowski.gymtracker.data.repo.imageUri
+import com.konradmalinowski.gymtracker.domain.tr
 import com.konradmalinowski.gymtracker.ui.theme.Numerals
 import kotlinx.coroutines.delay
 
@@ -102,7 +107,7 @@ fun Page(
                     }
                 },
                 navigationIcon = {
-                    if (onBack != null) IconButton(onBack) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, "Back") }
+                    if (onBack != null) IconButton(onBack) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, tr("Back", "Wstecz")) }
                 },
                 actions = actions,
                 scrollBehavior = scroll,
@@ -230,7 +235,7 @@ fun ExerciseThumb(images: String, size: Dp = 48.dp) {
 class MenuAction(val label: String, val destructive: Boolean = false, val onClick: () -> Unit)
 
 @Composable
-fun OverflowMenu(actions: List<MenuAction>, description: String = "More options") {
+fun OverflowMenu(actions: List<MenuAction>, description: String = tr("More options", "Więcej opcji")) {
     var open by remember { mutableStateOf(false) }
     Box {
         IconButton({ open = true }) { Icon(Icons.Outlined.MoreVert, description) }
@@ -249,7 +254,7 @@ fun OverflowMenu(actions: List<MenuAction>, description: String = "More options"
 }
 
 @Composable
-fun Confirm(title: String, body: String, confirm: String, onDismiss: () -> Unit, dismiss: String = "Cancel", destructive: Boolean = true, onConfirm: () -> Unit) =
+fun Confirm(title: String, body: String, confirm: String, onDismiss: () -> Unit, dismiss: String = tr("Cancel", "Anuluj"), destructive: Boolean = true, onConfirm: () -> Unit) =
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(title) },
@@ -309,3 +314,10 @@ fun Swatch(color: Color, size: Dp = 12.dp) = Surface(Modifier.size(size).clip(Ma
 
 @Composable
 fun Tint(color: Color, content: @Composable () -> Unit) = CompositionLocalProvider(LocalContentColor provides color, content = content)
+
+/** Opens the system share sheet for one file of this app. */
+fun Context.shareFile(uri: Uri, type: String) {
+    val send = Intent(Intent.ACTION_SEND).setType(type).putExtra(Intent.EXTRA_STREAM, uri).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+    send.clipData = ClipData.newRawUri(null, uri)
+    startActivity(Intent.createChooser(send, null))
+}

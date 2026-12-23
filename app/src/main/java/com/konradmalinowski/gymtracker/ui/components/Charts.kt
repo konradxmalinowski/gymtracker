@@ -30,6 +30,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -42,6 +43,7 @@ import androidx.compose.ui.unit.dp
 import com.konradmalinowski.gymtracker.domain.APP_LOCALE
 import com.konradmalinowski.gymtracker.domain.monday
 import com.konradmalinowski.gymtracker.domain.short
+import com.konradmalinowski.gymtracker.domain.tr
 import com.konradmalinowski.gymtracker.ui.theme.Numerals
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
@@ -49,21 +51,24 @@ import java.time.temporal.ChronoUnit
 
 data class ChartPoint(val date: LocalDate, val value: Double)
 
-/** Selected value above the plot; dragging or tapping moves the selection. The latest point is selected at first. */
+/** A [goal] is a dashed line, always kept in view. Selected value above the plot; dragging or tapping moves the selection. The latest point is selected at first. */
 @Composable
-fun LineChart(points: List<ChartPoint>, format: (Double) -> String, description: String, modifier: Modifier = Modifier) {
+fun LineChart(points: List<ChartPoint>, format: (Double) -> String, description: String, modifier: Modifier = Modifier, goal: Double? = null) {
     if (points.isEmpty()) return
     var picked by remember(points) { mutableStateOf(points.lastIndex) }
     val index = picked.coerceIn(points.indices)
     val line = MaterialTheme.colorScheme.primary
     val grid = MaterialTheme.colorScheme.outlineVariant
     val labels = MaterialTheme.colorScheme.onSurfaceVariant
+    val goalColor = MaterialTheme.colorScheme.tertiary
     val measurer = rememberTextMeasurer()
     val low = points.minOf { it.value }
     val high = points.maxOf { it.value }
-    val pad = if (high == low) (high * .05).coerceAtLeast(1.0) else (high - low) * .1
-    val bottom = low - pad
-    val span = high + pad - bottom
+    val floor = minOf(low, goal ?: low)
+    val ceiling = maxOf(high, goal ?: high)
+    val pad = if (ceiling == floor) (ceiling * .05).coerceAtLeast(1.0) else (ceiling - floor) * .1
+    val bottom = floor - pad
+    val span = ceiling + pad - bottom
     val first = points.first().date
     val days = ChronoUnit.DAYS.between(first, points.last().date).coerceAtLeast(1)
 
@@ -83,7 +88,7 @@ fun LineChart(points: List<ChartPoint>, format: (Double) -> String, description:
                 .padding(top = 12.dp)
                 .height(168.dp)
                 .semantics {
-                    contentDescription = "$description. ${if (points.size == 1) "1 entry" else "${points.size} entries"}, from ${format(low)} to ${format(high)}, latest ${format(points.last().value)}."
+                    contentDescription = tr("$description. ${if (points.size == 1) "1 entry" else "${points.size} entries"}, from ${format(low)} to ${format(high)}, latest ${format(points.last().value)}.", "$description. Wpisy: ${points.size}, od ${format(low)} do ${format(high)}, ostatni ${format(points.last().value)}.")
                 }
                 .pointerInput(points) { detectTapGestures { pick(it.x, size.width.toFloat()) } }
                 .pointerInput(points) { detectHorizontalDragGestures { change, _ -> pick(change.position.x, size.width.toFloat()) } },
@@ -94,6 +99,13 @@ fun LineChart(points: List<ChartPoint>, format: (Double) -> String, description:
             for (value in listOf(low, high).distinct()) {
                 val y = size.height - ((value - bottom) / span * size.height).toFloat()
                 drawLine(grid, Offset(0f, y), Offset(size.width, y), 1.dp.toPx())
+            }
+            if (goal != null) {
+                val y = size.height - ((goal - bottom) / span * size.height).toFloat()
+                drawLine(goalColor, Offset(0f, y), Offset(size.width, y), 2.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(8.dp.toPx(), 6.dp.toPx())))
+                val text = measurer.measure(tr("Goal ${format(goal)}", "Cel ${format(goal)}"), Numerals.small.copy(color = goalColor))
+                val above = y - text.size.height - 2.dp.toPx()
+                drawText(text, topLeft = Offset(size.width - text.size.width, if (above < 0) y + 2.dp.toPx() else above))
             }
             val path = Path().apply { points.indices.forEach { i -> point(i).let { if (i == 0) moveTo(it.x, it.y) else lineTo(it.x, it.y) } } }
             drawPath(path, line, style = Stroke(2.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
@@ -139,7 +151,7 @@ fun BarChart(bars: List<ChartBar>, format: (Double) -> String, description: Stri
                 .fillMaxWidth()
                 .padding(top = 12.dp)
                 .height(144.dp)
-                .semantics { contentDescription = "$description. Highest ${format(bars.maxOf { it.value })}, latest ${format(bars.last().value)}." }
+                .semantics { contentDescription = tr("$description. Highest ${format(bars.maxOf { it.value })}, latest ${format(bars.last().value)}.", "$description. Najwięcej ${format(bars.maxOf { it.value })}, ostatnio ${format(bars.last().value)}.") }
                 .pointerInput(bars) { detectTapGestures { picked = (it.x / size.width * bars.size).toInt().coerceIn(bars.indices) } }
                 .pointerInput(bars) {
                     detectHorizontalDragGestures { change, _ -> picked = (change.position.x / size.width * bars.size).toInt().coerceIn(bars.indices) }

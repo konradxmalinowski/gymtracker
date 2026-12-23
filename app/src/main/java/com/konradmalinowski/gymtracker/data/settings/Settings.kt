@@ -3,18 +3,23 @@ package com.konradmalinowski.gymtracker.data.settings
 import com.konradmalinowski.gymtracker.domain.LengthUnit
 import com.konradmalinowski.gymtracker.domain.OneRmFormula
 import com.konradmalinowski.gymtracker.domain.WeightUnit
+import com.konradmalinowski.gymtracker.domain.tr
+import java.time.LocalDate
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.doubleOrNull
 
-enum class ThemeMode(val key: String, val label: String) {
-    SYSTEM("system", "Follow system"),
-    LIGHT("light", "Light"),
-    DARK("dark", "Dark"),
+enum class ThemeMode(val key: String, private val en: String, private val pl: String) {
+    SYSTEM("system", "Follow system", "Jak w systemie"),
+    LIGHT("light", "Light", "Jasny"),
+    DARK("dark", "Dark", "Ciemny");
+
+    val label get() = tr(en, pl)
 }
 
 /** Keys and JSON value encoding are the ones old backups use, so settings import without translation. */
@@ -37,6 +42,10 @@ object SettingKeys {
     const val BAR_WEIGHT = "plateCalculator.barWeightKg"
     const val EZ_BAR_WEIGHT = "plateCalculator.ezBarWeightKg"
     const val PLATES = "plateCalculator.availablePlatesKg"
+    const val KEEP_SCREEN_ON = "workout.keepScreenOn"
+    const val AUTO_WARMUP = "workout.autoWarmup"
+    const val DELOAD_UNTIL = "training.deloadUntil"
+    const val MUSCLE_TARGETS = "training.muscleTargets"
     const val REMINDER_ENABLED = "reminders.enabled"
     const val REMINDER_DAYS = "reminders.days"
     const val REMINDER_TIME = "reminders.time"
@@ -44,8 +53,19 @@ object SettingKeys {
     val all = setOf(
         THEME, WEIGHT_UNIT, LENGTH_UNIT, DEFAULT_REST, TIMER_SOUND, TIMER_VIBRATION, TIMER_NOTIFICATION, TIMER_AUTO_START,
         STALE_HOURS, CONFIRM_DISCARD, SHOW_CALORIES, ONE_RM_FORMULA, UPPER_INCREMENT, LOWER_INCREMENT, HAPTICS, BAR_WEIGHT,
-        EZ_BAR_WEIGHT, PLATES, REMINDER_ENABLED, REMINDER_DAYS, REMINDER_TIME,
+        EZ_BAR_WEIGHT, PLATES, REMINDER_ENABLED, REMINDER_DAYS, REMINDER_TIME, KEEP_SCREEN_ON, AUTO_WARMUP, DELOAD_UNTIL, MUSCLE_TARGETS,
     )
+}
+
+/** Choices tied to this phone, such as granted permissions. They stay out of backups. */
+object DeviceKeys {
+    const val BACKUP_FOLDER = "device.backupFolder"
+    const val BACKUP_LAST = "device.backupLast"
+    const val BACKUP_FAILED = "device.backupFailed"
+    const val HEALTH_WRITE = "device.healthWriteWorkouts"
+    const val HEALTH_WEIGHT = "device.healthReadWeight"
+    const val HEALTH_LAST_WRITE = "device.healthLastWrite"
+    const val HEALTH_DELETED = "device.healthDeleted"
 }
 
 val REST_RANGE = 5..1800
@@ -73,6 +93,17 @@ data class Settings(
     /** Bit 0 = Monday. Stored as 0 = Sunday for compatibility with old backups. */
     val reminderDays: Int = 0,
     val reminderTime: String = "18:00",
+    val keepScreenOn: Boolean = true,
+    val autoWarmup: Boolean = false,
+    /** Last day of the deload week. */
+    val deloadUntil: LocalDate? = null,
+    /** Weekly sets by muscle slug, for the muscles whose target was changed. */
+    val muscleTargets: Map<String, Int> = emptyMap(),
+    val backupFolder: String? = null,
+    val backupLast: LocalDate? = null,
+    val backupFailed: Boolean = false,
+    val healthWrite: Boolean = false,
+    val healthWeight: Boolean = false,
 )
 
 fun settingsFrom(raw: Map<String, String>): Settings {
@@ -109,6 +140,16 @@ fun settingsFrom(raw: Map<String, String>): Settings {
             .fold(0) { mask, sundayBased -> mask or (1 shl ((sundayBased + 6) % 7)) },
         reminderTime = text(SettingKeys.REMINDER_TIME)?.takeIf { Regex("([01]\\d|2[0-3]):[0-5]\\d").matches(it) }
             ?: defaults.reminderTime,
+        keepScreenOn = bool(SettingKeys.KEEP_SCREEN_ON, true),
+        autoWarmup = bool(SettingKeys.AUTO_WARMUP, false),
+        deloadUntil = text(SettingKeys.DELOAD_UNTIL)?.let { runCatching { LocalDate.parse(it) }.getOrNull() },
+        muscleTargets = (element(SettingKeys.MUSCLE_TARGETS) as? JsonObject).orEmpty()
+            .mapNotNull { (slug, value) -> (value as? JsonPrimitive)?.doubleOrNull?.toInt()?.takeIf { it in 0..60 }?.let { slug to it } }.toMap(),
+        backupFolder = text(DeviceKeys.BACKUP_FOLDER)?.ifEmpty { null },
+        backupLast = text(DeviceKeys.BACKUP_LAST)?.let { runCatching { LocalDate.parse(it) }.getOrNull() },
+        backupFailed = bool(DeviceKeys.BACKUP_FAILED, false),
+        healthWrite = bool(DeviceKeys.HEALTH_WRITE, false),
+        healthWeight = bool(DeviceKeys.HEALTH_WEIGHT, false),
     )
 }
 

@@ -7,29 +7,33 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.temporal.ChronoUnit
 import java.time.temporal.TemporalAdjusters
-import java.util.Locale
 
-val APP_LOCALE: Locale = Locale.ENGLISH
-private val dayMonth = DateTimeFormatter.ofPattern("d MMM", APP_LOCALE)
-private val dayMonthYear = DateTimeFormatter.ofPattern("d MMM yyyy", APP_LOCALE)
-private val weekdayDayMonth = DateTimeFormatter.ofPattern("EEEE, d MMMM", APP_LOCALE)
-val monthYear: DateTimeFormatter = DateTimeFormatter.ofPattern("MMMM yyyy", APP_LOCALE)
-val hourMinute: DateTimeFormatter = DateTimeFormatter.ofPattern("HH:mm", APP_LOCALE)
+private val dayMonth get() = DateTimeFormatter.ofPattern("d MMM", APP_LOCALE)
+private val dayMonthYear get() = DateTimeFormatter.ofPattern("d MMM yyyy", APP_LOCALE)
+private val weekdayDayMonth get() = DateTimeFormatter.ofPattern("EEEE, d MMMM", APP_LOCALE)
+private val monthYear get() = DateTimeFormatter.ofPattern("LLLL yyyy", APP_LOCALE)
+val hourMinute: DateTimeFormatter = DateTimeFormatter.ofPattern("HH:mm")
 
-val WEEKDAY_SHORT = listOf("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
+private val WEEKDAYS_EN = listOf("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
+private val WEEKDAYS_PL = listOf("Pon", "Wt", "Śr", "Czw", "Pt", "Sob", "Nd")
+val WEEKDAY_SHORT get() = if (AppLanguage.polish) WEEKDAYS_PL else WEEKDAYS_EN
+
+/** Two letters each, for seven buttons in one row. */
+val WEEKDAY_TINY get() = if (AppLanguage.polish) listOf("Pn", "Wt", "Śr", "Cz", "Pt", "So", "Nd") else WEEKDAYS_EN.map { it.take(2) }
 
 fun Long.toLocalDate(zone: ZoneId = ZoneId.systemDefault()): LocalDate = Instant.ofEpochMilli(this).atZone(zone).toLocalDate()
 fun Long.clockTime(zone: ZoneId = ZoneId.systemDefault()): String = Instant.ofEpochMilli(this).atZone(zone).format(hourMinute)
 fun LocalDate.monday(): LocalDate = with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
 
 fun LocalDate.short(today: LocalDate = LocalDate.now()): String = format(if (year == today.year) dayMonth else dayMonthYear)
-fun LocalDate.long(): String = format(weekdayDayMonth)
+fun LocalDate.long(): String = format(weekdayDayMonth).sentenceCase()
+fun LocalDate.monthAndYear(): String = format(monthYear).sentenceCase()
 
 fun LocalDate.relative(today: LocalDate = LocalDate.now()): String = when (val days = ChronoUnit.DAYS.between(this, today)) {
-    0L -> "Today"
-    1L -> "Yesterday"
-    -1L -> "Tomorrow"
-    in 2L..6L -> "$days days ago"
+    0L -> tr("Today", "Dzisiaj")
+    1L -> tr("Yesterday", "Wczoraj")
+    -1L -> tr("Tomorrow", "Jutro")
+    in 2L..6L -> tr("$days days ago", "$days dni temu")
     else -> short(today)
 }
 
@@ -39,10 +43,10 @@ fun Int.hasDay(day: DayOfWeek) = this and (1 shl (day.value - 1)) != 0
 fun Int.toggleDay(index: Int) = this xor (1 shl index)
 
 fun Int.weekdaysLabel(): String = when (this and ALL_WEEKDAYS) {
-    ALL_WEEKDAYS -> "Every day"
-    0b0011111 -> "Weekdays"
-    0b1100000 -> "Weekends"
-    0 -> "No days"
+    ALL_WEEKDAYS -> tr("Every day", "Codziennie")
+    0b0011111 -> tr("Weekdays", "Dni robocze")
+    0b1100000 -> tr("Weekends", "Weekendy")
+    0 -> tr("No days", "Brak dni")
     else -> WEEKDAY_SHORT.filterIndexed { i, _ -> this and (1 shl i) != 0 }.joinToString(", ")
 }
 

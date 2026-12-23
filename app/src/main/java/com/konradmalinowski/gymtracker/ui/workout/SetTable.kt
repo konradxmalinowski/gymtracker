@@ -1,5 +1,6 @@
 package com.konradmalinowski.gymtracker.ui.workout
 
+import android.os.SystemClock
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.expandVertically
@@ -26,10 +27,13 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.outlined.MoreVert
+import androidx.compose.material.icons.outlined.PlayArrow
+import androidx.compose.material.icons.outlined.Stop
+import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.IconToggleButton
 import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.IconToggleButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
@@ -38,6 +42,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -59,6 +64,7 @@ import com.konradmalinowski.gymtracker.data.db.SetEntity
 import com.konradmalinowski.gymtracker.data.db.WorkingSetView
 import com.konradmalinowski.gymtracker.data.repo.type
 import com.konradmalinowski.gymtracker.data.repo.values
+import com.konradmalinowski.gymtracker.domain.AppLanguage
 import com.konradmalinowski.gymtracker.domain.SetType
 import com.konradmalinowski.gymtracker.domain.SetValues
 import com.konradmalinowski.gymtracker.domain.TrackingType
@@ -67,10 +73,12 @@ import com.konradmalinowski.gymtracker.domain.describeSet
 import com.konradmalinowski.gymtracker.domain.formatClock
 import com.konradmalinowski.gymtracker.domain.parseClock
 import com.konradmalinowski.gymtracker.domain.parseDecimal
+import com.konradmalinowski.gymtracker.domain.tr
 import com.konradmalinowski.gymtracker.domain.trimNumber
 import com.konradmalinowski.gymtracker.ui.components.GUTTER
 import com.konradmalinowski.gymtracker.ui.theme.LocalSettings
 import com.konradmalinowski.gymtracker.ui.theme.Numerals
+import kotlinx.coroutines.delay
 
 private val LABEL_WIDTH = 52.dp
 private const val LAST_WEIGHT = 1.15f
@@ -115,12 +123,13 @@ fun SetTableHead(tracking: TrackingType, live: Boolean) {
         Modifier.fillMaxWidth().padding(start = GUTTER, end = 4.dp, bottom = 4.dp),
         horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        Text("Set", Modifier.width(LABEL_WIDTH), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        if (live) Head("Last time", LAST_WEIGHT, TextAlign.Start)
+        Text(tr("Set", "Seria"), Modifier.width(LABEL_WIDTH), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (live) Head(tr("Last time", "Ostatnio"), LAST_WEIGHT, TextAlign.Start)
         if (tracking.hasDistance) Head("km")
-        if (tracking.hasWeight) Head(unit.label)
-        if (tracking.hasReps) Head("Reps")
-        if (tracking.hasDuration) Head("Time")
+        if (tracking.hasWeight) Head(if (tracking.isBodyweight) "+${unit.label}" else unit.label)
+        if (tracking.hasReps) Head(tr("Reps", "Powt."))
+        if (tracking.hasDuration) Head(tr("Time", "Czas"))
+        if (live && tracking.hasStopwatch) Box(Modifier.width(48.dp))
         Box(Modifier.width(48.dp))
     }
 }
@@ -138,6 +147,9 @@ fun SetRow(
     onValues: (SetValues) -> Unit,
     onComplete: (SetValues) -> Unit,
     onUncomplete: () -> Unit,
+    stopwatch: Long? = null,
+    onStart: () -> Unit = {},
+    onStop: (SetValues) -> Unit = {},
     onOptions: () -> Unit,
     onPlates: (Double?) -> Unit,
     modifier: Modifier = Modifier,
@@ -173,7 +185,7 @@ fun SetRow(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Column(
-                Modifier.width(LABEL_WIDTH).heightIn(min = 48.dp).clickable(onClickLabel = "Set options", onClick = onOptions),
+                Modifier.width(LABEL_WIDTH).heightIn(min = 48.dp).clickable(onClickLabel = tr("Set options", "Opcje serii"), onClick = onOptions),
                 verticalArrangement = Arrangement.Center,
             ) {
                 Text(label, style = Numerals.body)
@@ -193,17 +205,28 @@ fun SetRow(
                 else -> 1
             }
             val submit = { if (live && !set.isCompleted) toggle() else focusManager.clearFocus() }
-            if (tracking.hasDistance) Cell(draft.distance, "Distance in kilometres, set $label", KeyboardType.Decimal, false, submit) { change(draft.copy(distance = it.decimalOnly())) }
-            if (tracking.hasWeight) Cell(draft.weight, "Weight in ${unit.label}, set $label", KeyboardType.Decimal, lastField == 1, submit) { change(draft.copy(weight = it.decimalOnly())) }
-            if (tracking.hasReps) Cell(draft.reps, "Repetitions, set $label", KeyboardType.Number, lastField == 2, submit) { change(draft.copy(reps = it.filter(Char::isDigit).take(4))) }
-            if (tracking.hasDuration) Cell(draft.time, "Time, set $label", KeyboardType.Number, true, submit) { change(draft.copy(time = clockFromDigits(it))) }
+            if (tracking.hasDistance) Cell(draft.distance, tr("Distance in kilometres, set $label", "Dystans w kilometrach, seria $label"), KeyboardType.Decimal, false, submit) { change(draft.copy(distance = it.decimalOnly())) }
+            if (tracking.hasWeight) Cell(draft.weight, tr("Weight in ${unit.label}, set $label", "Ciężar w ${unit.label}, seria $label"), KeyboardType.Decimal, lastField == 1, submit) { change(draft.copy(weight = it.decimalOnly())) }
+            if (tracking.hasReps) Cell(draft.reps, tr("Repetitions, set $label", "Powtórzenia, seria $label"), KeyboardType.Number, lastField == 2, submit) { change(draft.copy(reps = it.filter(Char::isDigit).take(4))) }
+            if (tracking.hasDuration && stopwatch != null) StopwatchFace(stopwatch)
+            else if (tracking.hasDuration) Cell(draft.time, tr("Time, set $label", "Czas, seria $label"), KeyboardType.Number, true, submit) { change(draft.copy(time = clockFromDigits(it))) }
+            if (live && tracking.hasStopwatch) {
+                if (set.isCompleted) Box(Modifier.width(48.dp))
+                else FilledTonalIconButton({
+                    focusManager.clearFocus()
+                    if (stopwatch == null) onStart() else onStop(values)
+                }, Modifier.size(48.dp).padding(4.dp), shape = MaterialTheme.shapes.small) {
+                    if (stopwatch == null) Icon(Icons.Outlined.PlayArrow, tr("Start timing set $label", "Włącz stoper, seria $label"))
+                    else Icon(Icons.Outlined.Stop, tr("Stop and save set $label", "Zatrzymaj i zapisz serię $label"))
+                }
+            }
             if (live) {
                 IconToggleButton(
                     checked = set.isCompleted, onCheckedChange = { toggle() }, enabled = set.isCompleted || loggable,
                     colors = IconButtonDefaults.iconToggleButtonColors(),
                     modifier = Modifier.size(48.dp).semantics {
-                        contentDescription = "Set $label done"
-                        stateDescription = if (set.isCompleted) "Done" else "Not done"
+                        contentDescription = tr("Set $label done", "Seria $label zrobiona")
+                        stateDescription = if (set.isCompleted) tr("Done", "Zrobione") else tr("Not done", "Niezrobiona")
                     },
                 ) {
                     val color = if (set.isCompleted) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.surface
@@ -214,27 +237,46 @@ fun SetRow(
                     ) { if (set.isCompleted) Icon(Icons.Filled.Check, null, Modifier.size(20.dp), MaterialTheme.colorScheme.onTertiary) }
                 }
             } else {
-                IconButton(onOptions) { Icon(Icons.Outlined.MoreVert, "Options for set $label", tint = MaterialTheme.colorScheme.onSurfaceVariant) }
+                IconButton(onOptions) { Icon(Icons.Outlined.MoreVert, tr("Options for set $label", "Opcje serii $label"), tint = MaterialTheme.colorScheme.onSurfaceVariant) }
             }
         }
         if (!set.note.isNullOrEmpty()) {
             Text(set.note, Modifier.padding(start = GUTTER + LABEL_WIDTH + 6.dp, end = GUTTER, bottom = 8.dp), style = MaterialTheme.typography.bodyMedium)
         }
-        AnimatedVisibility(focused && live && tracking == TrackingType.WEIGHT_REPS, enter = expandVertically(), exit = shrinkVertically()) {
+        AnimatedVisibility(focused && live && tracking.hasReps && tracking.hasWeight, enter = expandVertically(), exit = shrinkVertically()) {
             Row(
                 Modifier.fillMaxWidth().padding(horizontal = GUTTER, vertical = 6.dp),
                 horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically,
             ) {
                 fun weightBy(delta: Double) {
                     val now = parseDecimal(draft.weight) ?: 0.0
-                    change(draft.copy(weight = trimNumber((now + delta).coerceAtLeast(0.0))))
+                    val next = (now + delta).coerceAtLeast(0.0)
+                    change(draft.copy(weight = if (next == 0.0 && tracking.isBodyweight) "" else trimNumber(next)))
                 }
                 Nudge("−${trimNumber(unit.step)} ${unit.label}") { weightBy(-unit.step) }
                 Nudge("+${trimNumber(unit.step)} ${unit.label}") { weightBy(unit.step) }
-                TextButton({ onPlates(values.weightKg) }) { Text("Plates") }
+                if (!tracking.isBodyweight) TextButton({ onPlates(values.weightKg) }) { Text(tr("Plates", "Talerze")) }
             }
         }
     }
+}
+
+/** Timing makes sense for holds. Runs and rides are read off the machine. */
+private val TrackingType.hasStopwatch get() = hasDuration && !hasDistance
+
+@Composable
+private fun RowScope.StopwatchFace(start: Long) {
+    val seconds by produceState(0, start) {
+        while (true) {
+            val passed = SystemClock.elapsedRealtime() - start
+            value = (passed / 1000).toInt()
+            delay(1000 - passed % 1000)
+        }
+    }
+    Text(
+        formatClock(seconds), Modifier.weight(1f).semantics { contentDescription = tr("$seconds seconds", "$seconds s") },
+        style = Numerals.medium, color = MaterialTheme.colorScheme.primary, textAlign = TextAlign.Center,
+    )
 }
 
 @Composable
@@ -244,16 +286,17 @@ private fun RowScope.Nudge(text: String, onClick: () -> Unit) =
 private fun String.decimalOnly(): String {
     val text = filter { it.isDigit() || it == '.' || it == ',' }.replace(',', '.').take(7)
     val dot = text.indexOf('.')
-    return if (dot < 0) text else text.take(dot + 1) + text.drop(dot + 1).replace(".", "")
+    val clean = if (dot < 0) text else text.take(dot + 1) + text.drop(dot + 1).replace(".", "")
+    return if (AppLanguage.polish) clean.replace('.', ',') else clean
 }
 
 private fun SetType.shortLabel() = when (this) {
     SetType.NORMAL -> null
-    SetType.WARMUP -> "Warm-up"
-    SetType.DROP -> "Drop"
-    SetType.FAILURE -> "Failure"
-    SetType.ASSISTED -> "Assist"
-    SetType.PARTIAL -> "Partial"
+    SetType.WARMUP -> tr("Warm-up", "Rozgrz.")
+    SetType.DROP -> tr("Drop", "Drop")
+    SetType.FAILURE -> tr("Failure", "Upadek")
+    SetType.ASSISTED -> tr("Assist", "Asek.")
+    SetType.PARTIAL -> tr("Partial", "Część.")
 }
 
 private fun shortSet(v: SetValues, tracking: TrackingType, unit: WeightUnit) =

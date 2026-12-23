@@ -1,4 +1,5 @@
 package com.konradmalinowski.gymtracker.data.transfer
+import com.konradmalinowski.gymtracker.domain.tr
 
 val CSV_HEADER = listOf(
     "date", "time", "session_id", "session_title", "plan", "day", "exercise", "exercise_slug", "exercise_id", "set_number",
@@ -61,7 +62,7 @@ fun groupCsv(text: String): List<CsvWorkout> {
     val rows = decodeCsv(text)
     val header = rows.firstOrNull()?.map { it.trim().lowercase() }
     if (header == null || !header.containsAll(listOf("date", "exercise"))) {
-        throw InvalidBackupException("The CSV needs a header row with at least \"date\" and \"exercise\".")
+        throw InvalidBackupException(tr("The CSV needs a header row with at least \"date\" and \"exercise\".", "Plik CSV musi mieć wiersz nagłówka z co najmniej kolumnami \"date\" i \"exercise\"."))
     }
     return rows.drop(1)
         .map { fields -> header.zip(fields).associate { (key, value) -> key to value.removeFormulaGuard().trim() } }

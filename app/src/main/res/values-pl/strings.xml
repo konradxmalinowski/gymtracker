@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_label">Następny trening</string>
+    <string name="widget_start">Zacznij</string>
+    <string name="widget_description">Następny trening, gotowy do rozpoczęcia</string>
+</resources>

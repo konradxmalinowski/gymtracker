@@ -29,6 +29,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.konradmalinowski.gymtracker.data.repo.PhotoStore
 import com.konradmalinowski.gymtracker.data.repo.ProfileRepository
 import com.konradmalinowski.gymtracker.domain.short
+import com.konradmalinowski.gymtracker.domain.tr
 import com.konradmalinowski.gymtracker.ui.Messenger
 import com.konradmalinowski.gymtracker.ui.asState
 import com.konradmalinowski.gymtracker.ui.components.Avatar
@@ -52,7 +53,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
 const val MAX_NICKNAME = 40
-private val SEXES = listOf("male" to "Male", "female" to "Female", "other" to "Other")
+private val SEXES get() = listOf("male" to tr("Male", "Mężczyzna"), "female" to tr("Female", "Kobieta"), "other" to tr("Other", "Inna"))
 
 @HiltViewModel
 class ProfileViewModel @Inject constructor(private val repo: ProfileRepository, private val photos: PhotoStore, private val messenger: Messenger) : ViewModel() {
@@ -61,7 +62,7 @@ class ProfileViewModel @Inject constructor(private val repo: ProfileRepository, 
 
     fun avatar(name: String): File = photos.avatar(name)
     fun save(nickname: String, birthDate: LocalDate?, sex: String?) = messenger.run { repo.save(nickname, birthDate, sex) }
-    fun setAvatar(uri: Uri) = messenger.run("That picture could not be read. Try a different one.") { repo.setAvatar(uri) }
+    fun setAvatar(uri: Uri) = messenger.run(tr("That picture could not be read. Try a different one.", "Nie udało się odczytać tego zdjęcia. Wybierz inne.")) { repo.setAvatar(uri) }
     fun removeAvatar() = messenger.run { repo.removeAvatar() }
 }
 
@@ -72,7 +73,7 @@ fun ProfileScreen(vm: ProfileViewModel, onBack: () -> Unit, openBackup: () -> Un
     var dialog by rememberSaveable { mutableStateOf<String?>(null) }
     val pick = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { it?.let(vm::setAvatar) }
     fun choose() = pick.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
-    Page("Profile", onBack) { padding ->
+    Page(tr("Profile", "Profil"), onBack) { padding ->
         val rows = state ?: return@Page Loading()
         val profile = rows.firstOrNull() ?: return@Page
         val birth = profile.birthDate?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
@@ -80,24 +81,24 @@ fun ProfileScreen(vm: ProfileViewModel, onBack: () -> Unit, openBackup: () -> Un
             Row(Modifier.padding(horizontal = GUTTER, vertical = 12.dp), Arrangement.spacedBy(16.dp), Alignment.CenterVertically) {
                 Avatar(profile.avatarFileName?.let(vm::avatar), 88.dp, null)
                 Column {
-                    TextButton(::choose) { Text(if (profile.avatarFileName == null) "Add photo" else "Change photo") }
-                    if (profile.avatarFileName != null) TextButton({ vm.removeAvatar() }) { Text("Remove photo") }
+                    TextButton(::choose) { Text(if (profile.avatarFileName == null) tr("Add photo", "Dodaj zdjęcie") else tr("Change photo", "Zmień zdjęcie")) }
+                    if (profile.avatarFileName != null) TextButton({ vm.removeAvatar() }) { Text(tr("Remove photo", "Usuń zdjęcie")) }
                 }
             }
             Rule()
-            Entry("Nickname", supporting = profile.nickname, onClick = { dialog = "name" }, onClickLabel = "Edit")
+            Entry(tr("Nickname", "Pseudonim"), supporting = profile.nickname, onClick = { dialog = "name" }, onClickLabel = tr("Edit", "Edytuj"))
             Rule(GUTTER)
-            Entry("Birth date", supporting = birth?.let { "${it.short(LocalDate.MIN)}, ${Period.between(it, LocalDate.now()).years} years old" } ?: "Not set", onClick = { dialog = "birth" }, onClickLabel = "Edit",
-                trailing = { if (birth != null) IconButton({ vm.save(profile.nickname, null, profile.sex) }) { Icon(Icons.Outlined.Close, "Clear birth date") } })
+            Entry(tr("Birth date", "Data urodzenia"), supporting = birth?.let { tr("${it.short(LocalDate.MIN)}, ${Period.between(it, LocalDate.now()).years} years old", "${it.short(LocalDate.MIN)}, wiek: ${Period.between(it, LocalDate.now()).years}") } ?: tr("Not set", "Nie podano"), onClick = { dialog = "birth" }, onClickLabel = tr("Edit", "Edytuj"),
+                trailing = { if (birth != null) IconButton({ vm.save(profile.nickname, null, profile.sex) }) { Icon(Icons.Outlined.Close, tr("Clear birth date", "Wyczyść datę urodzenia")) } })
             Rule(GUTTER)
-            Section("Sex (optional)")
+            Section(tr("Sex (optional)", "Płeć (opcjonalnie)"))
             Chips(SEXES, { it.first == profile.sex }, { it.second }, Modifier.padding(horizontal = GUTTER)) { (key) -> vm.save(profile.nickname, birth, key.takeIf { it != profile.sex }) }
-            Section("Your data")
-            Hint("GymTracker has no account and sends nothing anywhere. Your profile, workouts and photos exist on this phone only.")
-            Entry("Back up or move your data", onClick = openBackup)
+            Section(tr("Your data", "Twoje dane"))
+            Hint(tr("GymTracker has no account and sends nothing anywhere. Your profile, workouts and photos exist on this phone only.", "GymTracker nie ma konta i niczego nigdzie nie wysyła. Profil, treningi i zdjęcia są tylko na tym telefonie."))
+            Entry(tr("Back up or move your data", "Zrób kopię lub przenieś dane"), onClick = openBackup)
         }
         when (dialog) {
-            "name" -> TextDialog("Nickname", "Nickname", profile.nickname, { dialog = null }, validate = { if (it.trim().length > MAX_NICKNAME) "Up to $MAX_NICKNAME characters" else null }) { vm.save(it, birth, profile.sex) }
+            "name" -> TextDialog(tr("Nickname", "Pseudonim"), tr("Nickname", "Pseudonim"), profile.nickname, { dialog = null }, validate = { if (it.trim().length > MAX_NICKNAME) tr("Up to $MAX_NICKNAME characters", "Najwyżej $MAX_NICKNAME znaków") else null }) { vm.save(it, birth, profile.sex) }
             "birth" -> DateDialog(birth ?: LocalDate.now().minusYears(25), { dialog = null }) { vm.save(profile.nickname, it, profile.sex) }
         }
     }

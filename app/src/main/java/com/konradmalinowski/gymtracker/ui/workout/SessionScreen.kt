@@ -1,6 +1,5 @@
 package com.konradmalinowski.gymtracker.ui.workout
 
-import android.content.Intent
 import android.graphics.Bitmap
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
@@ -21,21 +20,15 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.graphics.asAndroidBitmap
-import androidx.compose.ui.graphics.layer.drawLayer
-import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -47,18 +40,23 @@ import com.konradmalinowski.gymtracker.data.repo.SessionDetail
 import com.konradmalinowski.gymtracker.data.repo.setLabels
 import com.konradmalinowski.gymtracker.data.repo.type
 import com.konradmalinowski.gymtracker.data.repo.values
+import com.konradmalinowski.gymtracker.domain.Noun
 import com.konradmalinowski.gymtracker.domain.SetType
 import com.konradmalinowski.gymtracker.domain.WeightUnit
 import com.konradmalinowski.gymtracker.domain.clockTime
+import com.konradmalinowski.gymtracker.domain.count
 import com.konradmalinowski.gymtracker.domain.describeSet
 import com.konradmalinowski.gymtracker.domain.formatDuration
 import com.konradmalinowski.gymtracker.domain.long
 import com.konradmalinowski.gymtracker.domain.relative
+import com.konradmalinowski.gymtracker.domain.tr
 import com.konradmalinowski.gymtracker.domain.trimNumber
 import com.konradmalinowski.gymtracker.ui.components.Confirm
 import com.konradmalinowski.gymtracker.ui.components.Empty
+import com.konradmalinowski.gymtracker.ui.components.Entry
 import com.konradmalinowski.gymtracker.ui.components.Figure
 import com.konradmalinowski.gymtracker.ui.components.GUTTER
+import com.konradmalinowski.gymtracker.ui.components.Hint
 import com.konradmalinowski.gymtracker.ui.components.Loading
 import com.konradmalinowski.gymtracker.ui.components.MenuAction
 import com.konradmalinowski.gymtracker.ui.components.OverflowMenu
@@ -66,17 +64,18 @@ import com.konradmalinowski.gymtracker.ui.components.Page
 import com.konradmalinowski.gymtracker.ui.components.RecordEntry
 import com.konradmalinowski.gymtracker.ui.components.Rule
 import com.konradmalinowski.gymtracker.ui.components.Section
+import com.konradmalinowski.gymtracker.ui.components.ShareImageSheet
 import com.konradmalinowski.gymtracker.ui.components.Sheet
 import com.konradmalinowski.gymtracker.ui.components.TextDialog
 import com.konradmalinowski.gymtracker.ui.components.numberKeyboard
 import com.konradmalinowski.gymtracker.ui.components.plusBottom
+import com.konradmalinowski.gymtracker.ui.components.shareFile
 import com.konradmalinowski.gymtracker.ui.components.title
 import com.konradmalinowski.gymtracker.ui.components.type
 import com.konradmalinowski.gymtracker.ui.theme.LocalSettings
 import com.konradmalinowski.gymtracker.ui.theme.Numerals
 import com.konradmalinowski.gymtracker.ui.theme.gym
 import java.time.LocalDate
-import kotlinx.coroutines.launch
 
 /** A finished workout: the summary right after training, and the history entry later on. */
 @Composable
@@ -86,11 +85,13 @@ fun SessionScreen(
     onBack: () -> Unit,
     onDeleted: () -> Unit,
     onAddExercise: () -> Unit,
+    openWorkout: (String) -> Unit,
+    openPlanDay: (String) -> Unit,
     openExercise: (String) -> Unit,
 ) {
     val state by vm.ui.collectAsStateWithLifecycle()
-    val ui = state ?: return Page("Workout", onBack) { Loading() }
-    val detail = ui.detail ?: return Page("Workout", onBack) { Empty("Workout not found", "It may have been deleted.") }
+    val ui = state ?: return Page(tr("Workout", "Trening"), onBack) { Loading() }
+    val detail = ui.detail ?: return Page(tr("Workout", "Trening"), onBack) { Empty(tr("Workout not found", "Nie znaleziono treningu"), tr("It may have been deleted.", "Mogło zostać usunięte.")) }
     val session = detail.session
     val settings = LocalSettings.current
     val context = LocalContext.current
@@ -101,21 +102,23 @@ fun SessionScreen(
     val date = LocalDate.parse(session.localDate)
 
     Page(
-        title = if (editing) "Edit workout" else session.title,
-        subtitle = if (editing) session.title else "${date.relative()}, ${session.startedAt.clockTime()}",
+        title = if (editing) tr("Edit workout", "Edytuj trening") else session.title,
+        subtitle = if (editing) session.title else listOfNotNull(date.relative(), session.startedAt.clockTime(), "deload".takeIf { session.isDeload }).joinToString(", "),
         onBack = { if (editing && detail.exercises.isNotEmpty()) editing = false else onBack() },
         actions = {
             if (editing) {
-                Button({ editing = false }, Modifier.padding(end = 8.dp), shape = MaterialTheme.shapes.small) { Text("Done") }
+                Button({ editing = false }, Modifier.padding(end = 8.dp), shape = MaterialTheme.shapes.small) { Text(tr("Done", "Zrobione")) }
             } else {
-                IconButton({ sharing = true }) { Icon(Icons.Outlined.Share, "Share workout") }
+                IconButton({ sharing = true }) { Icon(Icons.Outlined.Share, tr("Share workout", "Udostępnij trening")) }
                 OverflowMenu(
                     listOf(
-                        MenuAction("Edit sets") { editing = true },
-                        MenuAction("Rename") { dialog = "name" },
-                        MenuAction("Change duration") { dialog = "duration" },
-                        MenuAction(if (session.notes == null) "Add note" else "Edit note") { dialog = "notes" },
-                        MenuAction("Delete workout", destructive = true) { dialog = "delete" },
+                        MenuAction(tr("Repeat workout", "Powtórz trening")) { vm.repeat(openWorkout) },
+                        MenuAction(tr("Save as a plan day", "Zapisz jako dzień planu")) { dialog = "plan" },
+                        MenuAction(tr("Edit sets", "Edytuj serie")) { editing = true },
+                        MenuAction(tr("Rename", "Zmień nazwę")) { dialog = "name" },
+                        MenuAction(tr("Change duration", "Zmień czas trwania")) { dialog = "duration" },
+                        MenuAction(if (session.notes == null) tr("Add note", "Dodaj notatkę") else tr("Edit note", "Edytuj notatkę")) { dialog = "notes" },
+                        MenuAction(tr("Delete workout", "Usuń trening"), destructive = true) { dialog = "delete" },
                     ),
                 )
             }
@@ -125,27 +128,27 @@ fun SessionScreen(
         LazyColumn(contentPadding = padding.plusBottom()) {
             if (!editing) {
                 item(key = "summary") {
-                    if (justFinished) Text("Workout done", Modifier.padding(horizontal = GUTTER, vertical = 8.dp), style = MaterialTheme.typography.headlineMedium)
+                    if (justFinished) Text(tr("Workout done", "Trening zakończony"), Modifier.padding(horizontal = GUTTER, vertical = 8.dp), style = MaterialTheme.typography.headlineMedium)
                     SessionFigures(session, Modifier.padding(horizontal = GUTTER, vertical = 12.dp))
                     session.notes?.let { Text(it, Modifier.padding(horizontal = GUTTER, vertical = 8.dp), style = MaterialTheme.typography.bodyLarge) }
                 }
                 if (ui.records.isNotEmpty()) {
-                    item(key = "records-title") { Section(if (ui.records.size == 1) "1 record" else "${ui.records.size} records") }
+                    item(key = "records-title") { Section(if (ui.records.size == 1) tr("1 record", "1 rekord") else tr("${ui.records.size} records", "Rekordy: ${ui.records.size}")) }
                     items(ui.records, key = { it.record.id }) { row ->
                         RecordEntry(row.exerciseName, row.record.title(), row.record) { openExercise(row.record.exerciseId) }
                     }
                 }
-                item(key = "sets-title") { Section("Sets") }
+                item(key = "sets-title") { Section(tr("Sets", "Serie")) }
                 items(detail.exercises, key = { it.entry.id }) { item ->
                     Rule()
                     LoggedSummary(item, settings.weightUnit) { openExercise(item.entry.exerciseId) }
                 }
             } else {
-                if (detail.exercises.isEmpty()) item(key = "empty") { Empty("What did you do?", "Add the exercises, then fill in the sets.") }
-                exerciseLog(ui, live = false, vm, dialogs, openExercise)
+                if (detail.exercises.isEmpty()) item(key = "empty") { Empty(tr("What did you do?", "Co było w treningu?"), tr("Add the exercises, then fill in the sets.", "Dodaj ćwiczenia, a potem uzupełnij serie.")) }
+                exerciseLog(ui, live = false, vm, dialogs, openExercise = openExercise)
                 item(key = "add") {
                     Rule()
-                    OutlinedButton(onAddExercise, Modifier.fillMaxWidth().padding(GUTTER).heightIn(min = 48.dp), shape = MaterialTheme.shapes.small) { Text("Add exercise") }
+                    OutlinedButton(onAddExercise, Modifier.fillMaxWidth().padding(GUTTER).heightIn(min = 48.dp), shape = MaterialTheme.shapes.small) { Text(tr("Add exercise", "Dodaj ćwiczenie")) }
                 }
             }
         }
@@ -153,21 +156,31 @@ fun SessionScreen(
 
     LogDialogHost(ui, live = false, vm, dialogs)
     when (dialog) {
-        "name" -> TextDialog("Rename workout", "Name", session.title, { dialog = null }) { vm.rename(it) }
-        "notes" -> TextDialog("Workout note", "Note", session.notes.orEmpty(), { dialog = null }, optional = true, lines = 3) { vm.setNotes(it) }
+        "plan" -> {
+            val plans by vm.planList.collectAsStateWithLifecycle()
+            Sheet(tr("Save as a plan day", "Zapisz jako dzień planu"), { dialog = null }) {
+                Hint(tr("Exercises, sets and reps from this workout become the targets of a new day.", "Ćwiczenia, serie i powtórzenia z tego treningu staną się celami nowego dnia."))
+                plans.forEach { plan -> Entry(plan.name, supporting = count(plan.dayCount, Noun.DAY), onClick = {
+                    dialog = null
+                    vm.saveToPlan(plan.id, session.title, openPlanDay)
+                }) }
+                Entry(tr("New plan", "Nowy plan"), titleColor = MaterialTheme.colorScheme.primary, onClick = {
+                    dialog = null
+                    vm.saveToPlan(null, session.title, openPlanDay)
+                })
+            }
+        }
+        "name" -> TextDialog(tr("Rename workout", "Zmień nazwę treningu"), tr("Name", "Nazwa"), session.title, { dialog = null }) { vm.rename(it) }
+        "notes" -> TextDialog(tr("Workout note", "Notatka do treningu"), tr("Note", "Notatka"), session.notes.orEmpty(), { dialog = null }, optional = true, lines = 3) { vm.setNotes(it) }
         "duration" -> TextDialog(
-            "Workout duration", "Minutes", ((session.durationSeconds ?: 0) / 60).toString(), { dialog = null }, keyboard = numberKeyboard,
-            help = "Between 0 and 1440 minutes",
+            tr("Workout duration", "Czas treningu"), tr("Minutes", "Minuty"), ((session.durationSeconds ?: 0) / 60).toString(), { dialog = null }, keyboard = numberKeyboard,
+            help = tr("Between 0 and 1440 minutes", "Od 0 do 1440 minut"),
         ) { text -> text.toIntOrNull()?.let { vm.setDuration(it.coerceIn(0, 1440) * 60) } }
-        "delete" -> Confirm("Delete this workout?", "Its sets and the records set in it are removed. This cannot be undone.", "Delete", { dialog = null }) { vm.delete(onDeleted) }
+        "delete" -> Confirm(tr("Delete this workout?", "Usunąć ten trening?"), tr("Its sets and the records set in it are removed. This cannot be undone.", "Znikną jego serie i ustanowione w nim rekordy. Tego nie da się cofnąć."), tr("Delete", "Usuń"), { dialog = null }) { vm.delete(onDeleted) }
     }
     if (sharing) {
         ShareSheet(detail, ui.records, { sharing = false }) { bitmap ->
-            vm.share(bitmap) { uri ->
-                val send = Intent(Intent.ACTION_SEND).setType("image/png").putExtra(Intent.EXTRA_STREAM, uri).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                send.clipData = android.content.ClipData.newRawUri(null, uri)
-                context.startActivity(Intent.createChooser(send, "Share workout"))
-            }
+            vm.share(bitmap) { context.shareFile(it, "image/png") }
             sharing = false
         }
     }
@@ -177,11 +190,11 @@ fun SessionScreen(
 private fun SessionFigures(session: SessionEntity, modifier: Modifier = Modifier) {
     val settings = LocalSettings.current
     FlowRow(modifier, horizontalArrangement = Arrangement.spacedBy(28.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Figure(settings.weightUnit.volume(session.totalVolumeKg ?: 0.0), "Volume")
-        session.durationSeconds?.takeIf { it > 0 }?.let { Figure(formatDuration(it), "Duration") }
-        Figure("${session.totalSets ?: 0}", "Sets")
-        Figure("${session.totalReps ?: 0}", "Reps")
-        if (settings.showCalories) session.estimatedKcal?.let { Figure("~$it kcal", "Calories, a rough estimate") }
+        Figure(settings.weightUnit.volume(session.totalVolumeKg ?: 0.0), tr("Volume", "Objętość"))
+        session.durationSeconds?.takeIf { it > 0 }?.let { Figure(formatDuration(it), tr("Duration", "Czas trwania")) }
+        Figure("${session.totalSets ?: 0}", tr("Sets", "Serie"))
+        Figure("${session.totalReps ?: 0}", tr("Reps", "Powtórzenia"))
+        if (settings.showCalories) session.estimatedKcal?.let { Figure("~$it kcal", tr("Calories, a rough estimate", "Kalorie, przybliżenie")) }
     }
 }
 
@@ -205,41 +218,24 @@ private fun LoggedSummary(item: LoggedExercise, unit: WeightUnit, onClick: () ->
 /** Shows exactly the image that will be sent. */
 @Composable
 private fun ShareSheet(detail: SessionDetail, records: List<RecordRow>, onDismiss: () -> Unit, onShare: (Bitmap) -> Unit) {
-    val layer = rememberGraphicsLayer()
-    val scope = rememberCoroutineScope()
     val unit = LocalSettings.current.weightUnit
-    Sheet("Share workout", onDismiss) {
-        Surface(
-            Modifier.padding(horizontal = GUTTER).fillMaxWidth().drawWithContent {
-                layer.record { this@drawWithContent.drawContent() }
-                drawLayer(layer)
-            },
-            color = MaterialTheme.colorScheme.surface,
-        ) {
-            Column(Modifier.padding(20.dp), Arrangement.spacedBy(16.dp)) {
-                Column {
-                    Text(detail.session.title, style = MaterialTheme.typography.headlineMedium)
-                    Text(LocalDate.parse(detail.session.localDate).long(), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-                SessionFigures(detail.session)
-                Column {
-                    detail.exercises.take(8).forEach { item ->
-                        val best = item.sets.filter { it.type.records }.maxByOrNull { (it.weightKg ?: 0.0) * 1000 + (it.reps ?: it.durationSeconds ?: 0) }
-                        Rule()
-                        Row(Modifier.padding(vertical = 8.dp), Arrangement.spacedBy(12.dp)) {
-                            Text(item.name, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            if (best != null) Text(describeSet(best.values, item.tracking, unit), style = Numerals.body)
-                        }
-                    }
-                    if (detail.exercises.size > 8) Text("and ${detail.exercises.size - 8} more", style = MaterialTheme.typography.bodyMedium)
-                }
-                if (records.isNotEmpty()) Text(if (records.size == 1) "1 new record" else "${records.size} new records", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.gym.record)
-                Text("GymTracker", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
+    ShareImageSheet(tr("Share workout", "Udostępnij trening"), onDismiss, onShare) {
+        Column {
+            Text(detail.session.title, style = MaterialTheme.typography.headlineMedium)
+            Text(LocalDate.parse(detail.session.localDate).long(), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        Button(
-            { scope.launch { onShare(layer.toImageBitmap().asAndroidBitmap()) } },
-            Modifier.fillMaxWidth().padding(GUTTER), shape = MaterialTheme.shapes.small,
-        ) { Text("Share image") }
+        SessionFigures(detail.session)
+        Column {
+            detail.exercises.take(8).forEach { item ->
+                val best = item.sets.filter { it.type.records }.maxByOrNull { (it.weightKg ?: 0.0) * 1000 + (it.reps ?: it.durationSeconds ?: 0) }
+                Rule()
+                Row(Modifier.padding(vertical = 8.dp), Arrangement.spacedBy(12.dp)) {
+                    Text(item.name, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    if (best != null) Text(describeSet(best.values, item.tracking, unit), style = Numerals.body)
+                }
+            }
+            if (detail.exercises.size > 8) Text(tr("and ${detail.exercises.size - 8} more", "i jeszcze ${detail.exercises.size - 8}"), style = MaterialTheme.typography.bodyMedium)
+        }
+        if (records.isNotEmpty()) Text(if (records.size == 1) tr("1 new record", "1 nowy rekord") else tr("${records.size} new records", "Nowe rekordy: ${records.size}"), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.gym.record)
     }
 }

@@ -1,5 +1,6 @@
 package com.konradmalinowski.gymtracker.data.transfer
 
+import com.konradmalinowski.gymtracker.domain.tr
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -27,17 +28,17 @@ data class Bundle(
 
 fun decodeBackup(text: String): Bundle {
     val root = runCatching { Json.parseToJsonElement(text.removePrefix("\uFEFF")) as JsonObject }
-        .getOrElse { throw InvalidBackupException("This file is not a GymTracker backup.") }
+        .getOrElse { throw InvalidBackupException(tr("This file is not a GymTracker backup.", "To nie jest kopia zapasowa GymTrackera.")) }
     if ((root["format"] as? JsonPrimitive)?.contentOrNull != BACKUP_FORMAT) {
-        throw InvalidBackupException("This file is not a GymTracker backup.")
+        throw InvalidBackupException(tr("This file is not a GymTracker backup.", "To nie jest kopia zapasowa GymTrackera."))
     }
-    val version = (root["version"] as? JsonPrimitive)?.intOrNull ?: throw InvalidBackupException("The backup has no version number.")
-    if (version > BACKUP_VERSION) throw InvalidBackupException("This backup was made by a newer version of GymTracker. Update the app first.")
-    val data = root["data"] as? JsonObject ?: throw InvalidBackupException("The backup has no data section.")
+    val version = (root["version"] as? JsonPrimitive)?.intOrNull ?: throw InvalidBackupException(tr("The backup has no version number.", "Kopia nie ma numeru wersji."))
+    if (version > BACKUP_VERSION) throw InvalidBackupException(tr("This backup was made by a newer version of GymTracker. Update the app first.", "Ta kopia pochodzi z nowszej wersji GymTrackera. Najpierw zaktualizuj aplikację."))
+    val data = root["data"] as? JsonObject ?: throw InvalidBackupException(tr("The backup has no data section.", "W kopii brakuje danych."))
 
     fun list(source: JsonObject, key: String) = (source[key] as? JsonArray).orEmpty().filterIsInstance<JsonObject>()
     fun JsonObject.text(key: String) = (this[key] as? JsonPrimitive)?.contentOrNull
-    fun JsonObject.id() = text("id") ?: throw InvalidBackupException("A record in the backup has no id.")
+    fun JsonObject.id() = text("id") ?: throw InvalidBackupException(tr("A record in the backup has no id.", "Jeden z wpisów w kopii nie ma identyfikatora."))
 
     val plans = list(data, "plans")
     val days = plans.flatMap { plan -> list(plan, "days").map { it to plan.id() } }
@@ -72,6 +73,7 @@ fun decodeBackup(text: String): Bundle {
             },
             "body_metric_entry" to list(data, "bodyMetrics").map { it.toRow() },
             "progress_photo" to list(data, "progressPhotos").map { it.toRow() },
+            "target" to list(data, "targets").map { it.toRow() },
             "daily_goal" to list(data, "dailyGoals").map { it.toRow() },
             "daily_goal_entry" to list(data, "dailyGoalEntries").map { it.toRow() },
             "daily_reminder" to list(data, "dailyReminders").map { it.toRow() },
@@ -148,6 +150,7 @@ fun encodeBackup(bundle: Bundle, appVersion: String, now: Long): String {
         put("personalRecords", JsonArray(emptyList()))
         put("bodyMetrics", plain("body_metric_entry"))
         put("progressPhotos", plain("progress_photo"))
+        put("targets", plain("target"))
         put("dailyGoals", plain("daily_goal"))
         put("dailyGoalEntries", plain("daily_goal_entry"))
         put("dailyReminders", plain("daily_reminder"))
@@ -167,4 +170,15 @@ fun encodeBackup(bundle: Bundle, appVersion: String, now: Long): String {
         ),
         "data" to JsonObject(data),
     ).toString()
+}
+
+/** Deleted rows, discarded workouts and everything inside them. A backup carries them, but a preview that counts them looks wrong. */
+fun hiddenIds(tables: Map<String, List<Row>>): Set<Any?> {
+    val hidden = mutableSetOf<Any?>()
+    // TABLES lists parents before their children.
+    for (spec in TABLES) for (row in tables[spec.name].orEmpty()) {
+        val parents = listOfNotNull(row["session_id"], row["session_exercise_id"], row["plan_id"].takeIf { spec.name == "plan_day" }, row["plan_day_id"].takeIf { spec.name == "plan_day_exercise" })
+        if (row["deleted_at"] != null || row["status"] == "discarded" || parents.any { it in hidden }) hidden += row["id"]
+    }
+    return hidden - null
 }

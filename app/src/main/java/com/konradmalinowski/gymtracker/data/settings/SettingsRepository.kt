@@ -42,4 +42,21 @@ class SettingsRepository @Inject constructor(@ApplicationContext private val con
         context.store.data.first().asMap().entries.associate { it.key.name to it.value.toString() }.filterKeys { it in SettingKeys.all }
 
     suspend fun internalValue(key: String): String? = context.store.data.first()[stringPreferencesKey(key)]
+
+    /** Deleted workouts leave no row behind, so their ids wait here until Health Connect has dropped them too. */
+    suspend fun healthDeleted(): Set<String> = internalValue(DeviceKeys.HEALTH_DELETED).ids()
+
+    suspend fun queueHealthDeletes(sessionIds: Collection<String>) {
+        if (sessionIds.isEmpty() || internalValue(DeviceKeys.HEALTH_LAST_WRITE) == null) return
+        editHealthDeleted { it + sessionIds }
+    }
+
+    suspend fun clearHealthDeletes(sessionIds: Set<String>) = editHealthDeleted { it - sessionIds }
+
+    private suspend fun editHealthDeleted(change: (Set<String>) -> Set<String>) {
+        val key = stringPreferencesKey(DeviceKeys.HEALTH_DELETED)
+        context.store.edit { prefs -> prefs[key] = change(prefs[key].ids()).joinToString(",") }
+    }
+
+    private fun String?.ids() = orEmpty().split(',').filterTo(mutableSetOf()) { it.isNotEmpty() }
 }

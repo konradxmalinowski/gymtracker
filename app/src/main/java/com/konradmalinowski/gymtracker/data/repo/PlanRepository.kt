@@ -1,20 +1,46 @@
 package com.konradmalinowski.gymtracker.data.repo
 
 import androidx.room.withTransaction
+import com.konradmalinowski.gymtracker.data.db.ExerciseEntity
+import com.konradmalinowski.gymtracker.data.db.ExerciseMuscleEntity
 import com.konradmalinowski.gymtracker.data.db.GymDatabase
 import com.konradmalinowski.gymtracker.data.db.PlanDayEntity
 import com.konradmalinowski.gymtracker.data.db.PlanDayExerciseEntity
 import com.konradmalinowski.gymtracker.data.db.PlanDayRow
 import com.konradmalinowski.gymtracker.data.db.PlanEntity
+import com.konradmalinowski.gymtracker.data.transfer.PlanFile
+import com.konradmalinowski.gymtracker.data.transfer.PlanFileCustom
+import com.konradmalinowski.gymtracker.data.transfer.PlanFileDay
+import com.konradmalinowski.gymtracker.data.transfer.PlanFileExercise
+import com.konradmalinowski.gymtracker.domain.ReadyPlan
+import com.konradmalinowski.gymtracker.domain.TrackingType
+import com.konradmalinowski.gymtracker.domain.fold
 import com.konradmalinowski.gymtracker.domain.newId
+import com.konradmalinowski.gymtracker.domain.toLocalDate
+import com.konradmalinowski.gymtracker.domain.tr
+import java.time.LocalDate
 import javax.inject.Inject
 import javax.inject.Singleton
 
-/** The day after the one trained last, wrapping around. A plan nobody has started yet begins with day one. */
-fun nextDay(days: List<PlanDayRow>): PlanDayRow? {
+/** [date] is set when the plan follows the calendar. */
+data class UpcomingDay(val day: PlanDayRow, val date: LocalDate? = null)
+
+/**
+ * Days pinned to weekdays follow the calendar, skipping one already trained today. Otherwise it is the day after the one trained last,
+ * wrapping around, and a plan nobody has started yet begins with day one.
+ */
+fun upcomingDay(days: List<PlanDayRow>, today: LocalDate = LocalDate.now()): UpcomingDay? {
     val usable = days.filter { it.exerciseCount > 0 }.ifEmpty { days }
-    val last = usable.filter { it.lastDone != null }.maxByOrNull { it.lastDone!! } ?: return usable.firstOrNull()
-    return usable[(usable.indexOf(last) + 1) % usable.size]
+    if (usable.any { it.weekdays != 0 }) {
+        for (offset in 0L..7L) {
+            val date = today.plusDays(offset)
+            val bit = 1 shl (date.dayOfWeek.value - 1)
+            val day = usable.firstOrNull { it.weekdays and bit != 0 && !(offset == 0L && it.lastDone?.toLocalDate() == today) }
+            if (day != null) return UpcomingDay(day, date)
+        }
+    }
+    val last = usable.filter { it.lastDone != null }.maxByOrNull { it.lastDone!! } ?: return usable.firstOrNull()?.let { UpcomingDay(it) }
+    return UpcomingDay(usable[(usable.indexOf(last) + 1) % usable.size])
 }
 
 @Singleton
@@ -60,7 +86,7 @@ class PlanRepository @Inject constructor(private val db: GymDatabase) {
 
     suspend fun duplicate(id: String): String? = db.withTransaction {
         val source = dao.plan(id) ?: return@withTransaction null
-        val copy = source.copy(id = newId(), name = "${source.name} (copy)", isActive = false, createdAt = now(), updatedAt = now())
+        val copy = source.copy(id = newId(), name = tr("${source.name} (copy)", "${source.name} (kopia)"), isActive = false, createdAt = now(), updatedAt = now())
         dao.upsertPlan(copy)
         dao.days(id).forEach { copyDay(it, copy.id, it.name, it.sortOrder) }
         copy.id
@@ -86,7 +112,7 @@ class PlanRepository @Inject constructor(private val db: GymDatabase) {
     }
 
     suspend fun duplicateDay(id: String) = db.withTransaction {
-        dao.day(id)?.let { copyDay(it, it.planId, "${it.name} (copy)", (dao.days(it.planId).maxOfOrNull { d -> d.sortOrder } ?: 0) + 1) }
+        dao.day(id)?.let { copyDay(it, it.planId, tr("${it.name} (copy)", "${it.name} (kopia)"), (dao.days(it.planId).maxOfOrNull { d -> d.sortOrder } ?: 0) + 1) }
     }
 
     suspend fun setDayDeleted(id: String, deleted: Boolean) = db.withTransaction {
@@ -108,6 +134,112 @@ class PlanRepository @Inject constructor(private val db: GymDatabase) {
                 )
             },
         )
+    }
+
+    /** Turns a finished workout into a plan day: its working sets and the reps done become the targets. */
+    suspend fun addDayFromSession(planId: String, sessionId: String, name: String): String = db.withTransaction {
+        val dayId = addDay(planId, name)
+        val sets = db.workouts().sessionSets(sessionId).filter { it.isCompleted && it.parentSetId == null && it.type.counted }.groupBy { it.sessionExerciseId }
+        dao.upsertExercises(
+            db.workouts().exercises(sessionId).mapIndexed { i, entry ->
+                val done = sets[entry.id].orEmpty()
+                val reps = done.mapNotNull { it.reps }
+                PlanDayExerciseEntity(
+                    planDayId = dayId, exerciseId = entry.exerciseId, sortOrder = i, targetSets = done.size.coerceAtLeast(1),
+                    targetRepMin = reps.minOrNull(), targetRepMax = reps.maxOrNull(), restSeconds = entry.restSecondsOverride,
+                    supersetGroup = entry.supersetGroup, createdAt = now(), updatedAt = now(),
+                )
+            },
+        )
+        dayId
+    }
+
+    /** Returns null when the catalog has not been loaded, which leaves nothing to build the plan from. */
+    suspend fun addReady(ready: ReadyPlan): String? = db.withTransaction {
+        val bySlug = db.exercises().catalog().associateBy { it.catalogSlug }
+        if (bySlug.isEmpty()) return@withTransaction null
+        val planId = create(ready.name, ready.description)
+        ready.days.forEach { day ->
+            val dayId = addDay(planId, day.name)
+            setWeekdays(dayId, day.weekdays)
+            dao.upsertExercises(
+                day.exercises.mapIndexedNotNull { i, item ->
+                    val exercise = bySlug[item.slug] ?: return@mapIndexedNotNull null
+                    PlanDayExerciseEntity(
+                        planDayId = dayId, exerciseId = exercise.id, sortOrder = i, targetSets = item.sets,
+                        targetRepMin = item.low, targetRepMax = item.high, restSeconds = item.restSeconds, createdAt = now(), updatedAt = now(),
+                    )
+                },
+            )
+        }
+        planId
+    }
+
+    suspend fun toFile(id: String): PlanFile? = db.withTransaction {
+        val plan = dao.plan(id) ?: return@withTransaction null
+        PlanFile(
+            name = plan.name, description = plan.description,
+            days = dao.days(id).map { day ->
+                PlanFileDay(
+                    day.name, day.note, day.weekdays,
+                    dao.dayExercises(day.id).mapNotNull { row ->
+                        val exercise = db.exercises().find(row.exerciseId) ?: return@mapNotNull null
+                        val custom = if (exercise.catalogSlug != null) null else {
+                            val muscles = db.exercises().muscles(exercise.id)
+                            PlanFileCustom(
+                                exercise.trackingType, exercise.equipmentSlug,
+                                muscles.filter { it.role == "primary" }.map { it.muscleSlug }, muscles.filter { it.role != "primary" }.map { it.muscleSlug }, exercise.instructions,
+                            )
+                        }
+                        PlanFileExercise(
+                            exercise.catalogSlug, exercise.nameEn, row.targetSets, row.targetRepMin, row.targetRepMax, row.targetRpe,
+                            row.restSeconds, row.supersetGroup, row.note, custom,
+                        )
+                    },
+                )
+            },
+        )
+    }
+
+    /** Exercises this phone does not know are created as custom ones, so the plan arrives complete. */
+    suspend fun addFile(file: PlanFile): String = db.withTransaction {
+        val all = db.exercises().catalog() + db.exercises().all()
+        val bySlug = all.filter { it.catalogSlug != null }.associateBy { it.catalogSlug }
+        val byName = all.associateBy { it.nameEn.fold() }.toMutableMap()
+        val planId = create(file.name.ifBlank { tr("Shared plan", "Udostępniony plan") }, file.description.orEmpty())
+        file.days.forEach { day ->
+            val dayId = addDay(planId, day.name)
+            editDay(dayId, day.name, day.note.orEmpty())
+            setWeekdays(dayId, day.weekdays)
+            dao.upsertExercises(
+                day.exercises.mapIndexed { i, item ->
+                    val exercise = item.slug?.let { bySlug[it] } ?: byName.getOrPut(item.name.fold()) { createExercise(item) }
+                    PlanDayExerciseEntity(
+                        planDayId = dayId, exerciseId = exercise.id, sortOrder = i, targetSets = item.sets, targetRepMin = item.repMin, targetRepMax = item.repMax,
+                        targetRpe = item.rpe, restSeconds = item.restSeconds, supersetGroup = item.superset, note = item.note, createdAt = now(), updatedAt = now(),
+                    )
+                },
+            )
+        }
+        planId
+    }
+
+    private suspend fun createExercise(item: PlanFileExercise): ExerciseEntity {
+        val custom = item.custom ?: PlanFileCustom()
+        val exercise = ExerciseEntity(
+            source = "custom", nameEn = item.name, nameSearch = item.name.fold(), trackingType = TrackingType.of(custom.trackingType).key,
+            equipmentSlug = custom.equipment, instructions = custom.instructions, createdAt = now(), updatedAt = now(),
+        )
+        db.exercises().upsert(listOf(exercise))
+        db.exercises().upsertMuscles(
+            custom.primaryMuscles.distinct().map { ExerciseMuscleEntity(exercise.id, it, "primary") } +
+                (custom.secondaryMuscles.distinct() - custom.primaryMuscles.toSet()).map { ExerciseMuscleEntity(exercise.id, it, "secondary") },
+        )
+        return exercise
+    }
+
+    suspend fun setWeekdays(dayId: String, mask: Int) = db.withTransaction {
+        dao.day(dayId)?.let { dao.upsertDays(listOf(it.copy(weekdays = mask, updatedAt = now()))) }
     }
 
     suspend fun editExercise(id: String, edit: (PlanDayExerciseEntity) -> PlanDayExerciseEntity) = db.withTransaction {

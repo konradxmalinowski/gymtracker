@@ -1,4 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Only texts Android reads before the app runs. Everything else goes through tr() in Kotlin. -->
 <resources>
-    <string name="app_name">GymTracker</string>
+    <string name="app_name" translatable="false">GymTracker</string>
+    <string name="widget_label">Next workout</string>
+    <string name="widget_start">Start</string>
+    <string name="widget_description">Your next workout, ready to start</string>
 </resources>

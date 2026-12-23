@@ -16,6 +16,8 @@ import com.konradmalinowski.gymtracker.data.db.ReminderEntity
 import com.konradmalinowski.gymtracker.data.repo.GoalRepository
 import com.konradmalinowski.gymtracker.data.settings.SettingsRepository
 import com.konradmalinowski.gymtracker.domain.hasDay
+import com.konradmalinowski.gymtracker.domain.tr
+import com.konradmalinowski.gymtracker.widget.WidgetUpdater
 import dagger.hilt.android.AndroidEntryPoint
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.time.LocalDate
@@ -84,11 +86,11 @@ class ReminderScheduler @Inject constructor(
             NotificationCompat.Builder(context, Channels.GOALS)
                 .setSmallIcon(R.drawable.ic_notification)
                 .setContentTitle(reminder.name)
-                .setContentText(if (goal != null && goal.name != reminder.name) "Goal: ${goal.name}" else "Did you do it today?")
+                .setContentText(if (goal != null && goal.name != reminder.name) tr("Goal: ${goal.name}", "Cel: ${goal.name}") else tr("Did you do it today?", "Czy to już dziś zrobione?"))
                 .setAutoCancel(true)
                 .setContentIntent(context.openAppIntent(OPEN_GOALS))
-                .addAction(0, "Done", broadcast(ReminderReceiver.DONE, reminderId))
-                .addAction(0, "Not today", broadcast(ReminderReceiver.NOT_DONE, reminderId))
+                .addAction(0, tr("Done", "Zrobione"), broadcast(ReminderReceiver.DONE, reminderId))
+                .addAction(0, tr("Not today", "Nie dziś"), broadcast(ReminderReceiver.NOT_DONE, reminderId))
                 .build(),
         )
     }
@@ -100,8 +102,8 @@ class ReminderScheduler @Inject constructor(
             TRAINING_NOTIFICATION,
             NotificationCompat.Builder(context, Channels.TRAINING)
                 .setSmallIcon(R.drawable.ic_notification)
-                .setContentTitle("Time to train")
-                .setContentText("Your workout is planned for today.")
+                .setContentTitle(tr("Time to train", "Czas na trening"))
+                .setContentText(tr("Your workout is planned for today.", "Na dziś masz zaplanowany trening."))
                 .setAutoCancel(true)
                 .setContentIntent(context.openAppIntent(null))
                 .build(),
@@ -154,8 +156,12 @@ class ReminderReceiver : BroadcastReceiver() {
 @AndroidEntryPoint
 class RescheduleReceiver : BroadcastReceiver() {
     @Inject lateinit var scheduler: ReminderScheduler
+    @Inject lateinit var widget: WidgetUpdater
 
     override fun onReceive(context: Context, intent: Intent) {
-        if (intent.action != null) async { scheduler.rescheduleAll() }
+        if (intent.action != null) async {
+            scheduler.rescheduleAll()
+            widget.refresh()
+        }
     }
 }

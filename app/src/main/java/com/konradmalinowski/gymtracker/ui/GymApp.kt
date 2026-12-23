@@ -48,6 +48,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Density
@@ -66,8 +67,11 @@ import androidx.navigation.toRoute
 import com.konradmalinowski.gymtracker.MainViewModel
 import com.konradmalinowski.gymtracker.data.db.SessionEntity
 import com.konradmalinowski.gymtracker.domain.formatClock
+import com.konradmalinowski.gymtracker.domain.tr
 import com.konradmalinowski.gymtracker.notifications.OPEN_GOALS
 import com.konradmalinowski.gymtracker.notifications.OPEN_WORKOUT
+import com.konradmalinowski.gymtracker.notifications.START_DAY
+import com.konradmalinowski.gymtracker.notifications.START_EMPTY
 import com.konradmalinowski.gymtracker.ui.components.GUTTER
 import com.konradmalinowski.gymtracker.ui.components.title
 import com.konradmalinowski.gymtracker.ui.exercises.ExerciseFormScreen
@@ -95,14 +99,16 @@ import com.konradmalinowski.gymtracker.ui.workout.SessionScreen
 import com.konradmalinowski.gymtracker.ui.workout.WorkoutScreen
 import com.konradmalinowski.gymtracker.ui.workout.rememberNow
 
-private class TopLevel(val route: Any, val label: String, val icon: ImageVector, val selected: ImageVector)
+private class TopLevel(val route: Any, private val en: String, private val pl: String, val icon: ImageVector, val selected: ImageVector) {
+    val label get() = tr(en, pl)
+}
 
 private val TOP_LEVEL = listOf(
-    TopLevel(TodayRoute, "Today", Icons.Outlined.Today, Icons.Filled.Today),
-    TopLevel(PlansRoute, "Plans", Icons.Outlined.ViewList, Icons.Filled.ViewList),
-    TopLevel(ExercisesRoute, "Exercises", Icons.Outlined.FitnessCenter, Icons.Filled.FitnessCenter),
-    TopLevel(GoalsRoute, "Goals", Icons.Outlined.TaskAlt, Icons.Filled.TaskAlt),
-    TopLevel(ProgressRoute, "Progress", Icons.Outlined.Insights, Icons.Filled.Insights),
+    TopLevel(TodayRoute, "Today", "Dzisiaj", Icons.Outlined.Today, Icons.Filled.Today),
+    TopLevel(PlansRoute, "Plans", "Plany", Icons.Outlined.ViewList, Icons.Filled.ViewList),
+    TopLevel(ExercisesRoute, "Exercises", "Ćwiczenia", Icons.Outlined.FitnessCenter, Icons.Filled.FitnessCenter),
+    TopLevel(GoalsRoute, "Goals", "Cele", Icons.Outlined.TaskAlt, Icons.Filled.TaskAlt),
+    TopLevel(ProgressRoute, "Progress", "Postępy", Icons.Outlined.Insights, Icons.Filled.Insights),
 )
 
 @Composable
@@ -112,6 +118,7 @@ fun GymApp(vm: MainViewModel, active: SessionEntity?) {
     val current = TOP_LEVEL.firstOrNull { top -> entry?.destination?.hasRoute(top.route::class) == true }
     val suite = NavigationSuiteScaffoldDefaults.calculateFromAdaptiveInfo(currentWindowAdaptiveInfo())
     val snackbar = remember { SnackbarHostState() }
+    val narrow = LocalConfiguration.current.screenWidthDp < 400
     val inWorkout = entry?.destination?.hasRoute<WorkoutRoute>() == true
 
     LaunchedEffect(Unit) {
@@ -123,9 +130,14 @@ fun GymApp(vm: MainViewModel, active: SessionEntity?) {
     val destination by vm.destination.collectAsStateWithLifecycle()
     LaunchedEffect(destination, entry != null) {
         if (destination == null || entry == null) return@LaunchedEffect
-        when (destination) {
-            OPEN_WORKOUT -> active?.let { nav.navigate(WorkoutRoute(it.id)) { launchSingleTop = true } }
-            OPEN_GOALS -> nav.openTop(GoalsRoute)
+        val wanted = destination.orEmpty()
+        when {
+            wanted == START_EMPTY || wanted.startsWith(START_DAY) -> {
+                val open: (String) -> Unit = { nav.navigate(WorkoutRoute(it)) { launchSingleTop = true } }
+                if (active != null) open(active.id) else vm.startWorkout(wanted.removePrefix(START_DAY).takeIf { wanted != START_EMPTY }, open)
+            }
+            wanted == OPEN_WORKOUT -> active?.let { nav.navigate(WorkoutRoute(it.id)) { launchSingleTop = true } }
+            wanted == OPEN_GOALS -> nav.openTop(GoalsRoute)
         }
         vm.destination.value = null
     }
@@ -138,7 +150,7 @@ fun GymApp(vm: MainViewModel, active: SessionEntity?) {
                 item(on, { nav.openTop(top.route) }, { Icon(if (on) top.selected else top.icon, null) }, label = {
                     // Five labels share the width, so they stop growing before they get cut.
                     val density = LocalDensity.current
-                    CompositionLocalProvider(LocalDensity provides Density(density.density, density.fontScale.coerceAtMost(1.15f))) { Text(top.label, maxLines = 1) }
+                    CompositionLocalProvider(LocalDensity provides Density(density.density, density.fontScale.coerceAtMost(if (narrow) 1f else 1.15f))) { Text(top.label, maxLines = 1, softWrap = false) }
                 })
             }
         },
@@ -162,7 +174,7 @@ private fun ResumeStrip(session: SessionEntity, onClick: () -> Unit) {
         Row(Modifier.navigationBarsPadding().heightIn(min = 56.dp).padding(horizontal = GUTTER), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
             Text(session.title, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(formatClock(((now - session.startedAt) / 1000).toInt()), style = Numerals.body)
-            Text("Resume", style = MaterialTheme.typography.labelLarge)
+            Text(tr("Resume", "Wróć"), style = MaterialTheme.typography.labelLarge)
         }
     }
 }
@@ -208,12 +220,13 @@ private fun GymNavHost(nav: NavHostController) {
             val id = it.toRoute<WorkoutRoute>().sessionId
             WorkoutScreen(
                 hiltViewModel(), { nav.popBackStack<WorkoutRoute>(inclusive = true) }, { go(PickerRoute(sessionId = id)) },
-                { nav.navigate(SessionRoute(id, justFinished = true)) { popUpTo<WorkoutRoute> { inclusive = true } } }, exercise,
+                { nav.navigate(SessionRoute(id, justFinished = true)) { popUpTo<WorkoutRoute> { inclusive = true } } },
+                { go(PickerRoute(swapEntryId = it)) }, exercise,
             )
         }
         composable<SessionRoute> {
             val route = it.toRoute<SessionRoute>()
-            SessionScreen(hiltViewModel(), route.justFinished, back, { nav.popBackStack<SessionRoute>(inclusive = true) }, { go(PickerRoute(sessionId = route.sessionId)) }, exercise)
+            SessionScreen(hiltViewModel(), route.justFinished, back, { nav.popBackStack<SessionRoute>(inclusive = true) }, { go(PickerRoute(sessionId = route.sessionId)) }, workout, { nav.navigate(PlanDayRoute(it)) }, exercise)
         }
 
         composable<GoalsRoute> { GoalsScreen(hiltViewModel(), { go(GoalFormRoute(it)) }, { go(RemindersRoute) }) }

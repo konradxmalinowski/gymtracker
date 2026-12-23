@@ -90,6 +90,12 @@ class PhotoStore @Inject constructor(@ApplicationContext private val context: Co
         FileProvider.getUriForFile(context, "${context.packageName}.files", file)
     }
 
+    suspend fun shareableFile(name: String, text: String): Uri = withContext(Dispatchers.IO) {
+        val file = File(File(context.cacheDir, "share").apply { mkdirs() }, name)
+        file.writeText(text)
+        FileProvider.getUriForFile(context, "${context.packageName}.files", file)
+    }
+
     fun shareablePhoto(name: String): Uri = FileProvider.getUriForFile(context, "${context.packageName}.files", photo(name))
 
     private companion object {

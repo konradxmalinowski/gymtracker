@@ -36,14 +36,15 @@ Flow: DAO `Flow` -> repository -> ViewModel `StateFlow` -> composable. ViewModel
 - The JSON backup must stay readable by older exports. Change `BackupCodec` only together with `TransferTest`.
 - Changing an entity means a new database version, a Room migration and the exported schema in `app/schemas`. Never use a destructive migration; users have no server copy.
 - `workout_active_state` and the saved sets let a workout survive process death. Write each set when it is logged, not when the workout ends.
-- The app has no `INTERNET` permission. Keep it that way.
+- The app has no `INTERNET` permission. Keep it that way. Health Connect is optional and off by default; it may use only `WRITE_EXERCISE` and `READ_WEIGHT`.
+- A plan file (`PlanFile`) carries no ids and no history. Exercises are matched by slug, then by name.
 
 ## UI
 
 - Direction: a logbook on a squat rack. Tabular condensed numerals, hairline rules, flat surfaces, small radii. Raspberry is the accent, green means completed, amber means a record. Do not use those colours for anything else.
-- Colours, type and shapes come from `ui/theme/Theme.kt`, never from literals in a screen.
+- Colours, type and shapes come from `ui/theme/Theme.kt`, never from literals in a screen. The splash screen and the widget are drawn outside Compose and use `res/values/colors.xml`; keep it equal to the theme.
 - Touch targets are at least 48dp and text meets WCAG AA in both themes. Check 360dp width at 150% font size.
-- Strings are English and inline. No em or en dashes.
+- Strings are inline and bilingual: `tr("English", "Polski")`. Count nouns with `count(n, Noun.X)`, because Polish has three plural forms. Polish texts avoid gendered forms. Only the widget and shortcuts use `res/values` and `values-pl`. No em or en dashes.
 
 ## Conventions
 

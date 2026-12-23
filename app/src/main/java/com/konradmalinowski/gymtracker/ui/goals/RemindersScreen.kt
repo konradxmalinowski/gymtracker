@@ -39,14 +39,17 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import androidx.core.net.toUri
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.core.net.toUri
 import com.konradmalinowski.gymtracker.data.db.ReminderEntity
 import com.konradmalinowski.gymtracker.data.repo.reminderStats
+import com.konradmalinowski.gymtracker.domain.Noun
+import com.konradmalinowski.gymtracker.domain.count
 import com.konradmalinowski.gymtracker.domain.hasDay
 import com.konradmalinowski.gymtracker.domain.hourMinute
 import com.konradmalinowski.gymtracker.domain.toLocalDate
+import com.konradmalinowski.gymtracker.domain.tr
 import com.konradmalinowski.gymtracker.domain.weekdaysLabel
 import com.konradmalinowski.gymtracker.notifications.REMINDER_INTERVAL
 import com.konradmalinowski.gymtracker.notifications.REMINDER_SCHEDULED
@@ -69,7 +72,6 @@ import com.konradmalinowski.gymtracker.ui.components.Segments
 import com.konradmalinowski.gymtracker.ui.components.Sheet
 import com.konradmalinowski.gymtracker.ui.components.TimeDialog
 import com.konradmalinowski.gymtracker.ui.components.WeekdayPicker
-import com.konradmalinowski.gymtracker.ui.components.count
 import com.konradmalinowski.gymtracker.ui.components.openNotificationSettings
 import com.konradmalinowski.gymtracker.ui.components.plusBottom
 import com.konradmalinowski.gymtracker.ui.theme.Numerals
@@ -79,12 +81,12 @@ import java.time.LocalTime
 import kotlinx.coroutines.launch
 
 private fun ReminderEntity.whenText(): String {
-    val time = if (reminderType == REMINDER_INTERVAL) "Every ${intervalText(intervalMinutes ?: 0)}, 08:00 to 22:00" else "At $timeOfDay"
+    val time = if (reminderType == REMINDER_INTERVAL) tr("Every ${intervalText(intervalMinutes ?: 0)}, 08:00 to 22:00", "Co ${intervalText(intervalMinutes ?: 0)}, od 08:00 do 22:00") else tr("At $timeOfDay", "O $timeOfDay")
     return "$time. ${activeWeekdays.weekdaysLabel()}"
 }
 
 private fun intervalText(minutes: Int) = when {
-    minutes % 60 == 0 && minutes > 0 -> count(minutes / 60, "hour")
+    minutes % 60 == 0 && minutes > 0 -> count(minutes / 60, Noun.HOUR)
     else -> "$minutes min"
 }
 
@@ -93,17 +95,17 @@ fun RemindersScreen(vm: GoalsViewModel, onBack: () -> Unit, openReminder: (Strin
     val state by vm.ui.collectAsStateWithLifecycle()
     val ui = state
     val today = LocalDate.now()
-    Page("Reminders", onBack, actions = { IconButton({ openReminder(null) }) { Icon(Icons.Outlined.Add, "New reminder") } }) { padding ->
+    Page(tr("Reminders", "Przypomnienia"), onBack, actions = { IconButton({ openReminder(null) }) { Icon(Icons.Outlined.Add, tr("New reminder", "Nowe przypomnienie")) } }) { padding ->
         if (ui == null) return@Page Loading()
         LazyColumn(contentPadding = padding.plusBottom()) {
             if (ui.reminders.isNotEmpty()) item(key = "blocked") {
                 NotificationNotice()
-                ExactAlarmNotice("Without this, Android may show reminders up to an hour late")
+                ExactAlarmNotice(tr("Without this, Android may show reminders up to an hour late", "Bez tego Android może pokazać przypomnienie nawet godzinę później"))
             }
             if (ui.reminders.isEmpty()) {
                 item {
-                    Empty("No reminders yet", "Get a notification you can answer with Done or Not today, without opening the app.") {
-                        Button({ openReminder(null) }, shape = MaterialTheme.shapes.small) { Text("Add a reminder") }
+                    Empty(tr("No reminders yet", "Nie masz jeszcze przypomnień"), tr("Get a notification you can answer with Done or Not today, without opening the app.", "Powiadomienie z przyciskami Zrobione i Nie dziś, bez otwierania aplikacji.")) {
+                        Button({ openReminder(null) }, shape = MaterialTheme.shapes.small) { Text(tr("Add a reminder", "Dodaj przypomnienie")) }
                     }
                 }
             }
@@ -111,20 +113,20 @@ fun RemindersScreen(vm: GoalsViewModel, onBack: () -> Unit, openReminder: (Strin
                 val answer = ui.responses.firstOrNull { it.reminderId == reminder.id && it.localDate == today.toString() }?.response
                 Column(Modifier.animateItem()) {
                     Entry(
-                        reminder.name, supporting = listOfNotNull(reminder.whenText(), ui.goals.firstOrNull { it.id == reminder.goalId }?.takeIf { it.name != reminder.name }?.let { "Goal: ${it.name}" }).joinToString("\n"),
+                        reminder.name, supporting = listOfNotNull(reminder.whenText(), ui.goals.firstOrNull { it.id == reminder.goalId }?.takeIf { it.name != reminder.name }?.let { tr("Goal: ${it.name}", "Cel: ${it.name}") }).joinToString("\n"),
                         onClick = { openReminder(reminder.id) },
                         leading = { Icon(goalIcon(reminder.icon), null, tint = MaterialTheme.colorScheme.onSurfaceVariant) },
-                        trailing = { Switch(reminder.isEnabled, { vm.setReminderEnabled(reminder, it) }, Modifier.semantics { contentDescription = "${reminder.name} on" }) },
+                        trailing = { Switch(reminder.isEnabled, { vm.setReminderEnabled(reminder, it) }, Modifier.semantics { contentDescription = tr("${reminder.name} on", "${reminder.name}, włączone") }) },
                     )
                     if (reminder.isEnabled && reminder.activeWeekdays.hasDay(today.dayOfWeek)) {
                         Row(Modifier.padding(start = 52.dp, end = GUTTER), Arrangement.spacedBy(8.dp)) {
-                            FilterChip(answer == "done", { vm.respond(reminder, true) }, { Text("Done today") })
-                            FilterChip(answer == "not_done", { vm.respond(reminder, false) }, { Text("Not today") })
+                            FilterChip(answer == "done", { vm.respond(reminder, true) }, { Text(tr("Done today", "Dziś zrobione")) })
+                            FilterChip(answer == "not_done", { vm.respond(reminder, false) }, { Text(tr("Not today", "Nie dziś")) })
                         }
                     }
                     val created = reminder.createdAt.toLocalDate()
                     val stats = reminderStats(reminder, ui.responses, maxOf(today.minusDays(29), created), today)
-                    Hint("Last 30 days: ${stats.done} done, ${stats.notDone} not done, ${stats.ignored} without an answer", Modifier.padding(start = 36.dp))
+                    Hint(tr("Last 30 days: ${stats.done} done, ${stats.notDone} not done, ${stats.ignored} without an answer", "Ostatnie 30 dni: zrobione ${stats.done}, niezrobione ${stats.notDone}, bez odpowiedzi ${stats.ignored}"), Modifier.padding(start = 36.dp))
                     Rule(GUTTER)
                 }
             }
@@ -147,9 +149,9 @@ fun NotificationNotice() {
     }
     if (allowed) return
     Row(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.errorContainer).padding(start = GUTTER, top = 4.dp, bottom = 4.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text("Notifications are off, so reminders stay silent.", Modifier.weight(1f), color = MaterialTheme.colorScheme.onErrorContainer)
+        Text(tr("Notifications are off, so reminders stay silent.", "Powiadomienia są wyłączone, więc przypomnienia się nie pokażą."), Modifier.weight(1f), color = MaterialTheme.colorScheme.onErrorContainer)
         TextButton({ if (Build.VERSION.SDK_INT >= 33) request.launch(android.Manifest.permission.POST_NOTIFICATIONS) else context.openNotificationSettings() }) {
-            Text("Turn on", color = MaterialTheme.colorScheme.onErrorContainer)
+            Text(tr("Turn on", "Włącz"), color = MaterialTheme.colorScheme.onErrorContainer)
         }
     }
 }
@@ -160,7 +162,7 @@ private val INTERVALS = listOf(15, 30, 45, 60, 90, 120, 180, 240)
 fun ReminderFormScreen(vm: ReminderFormViewModel, onBack: () -> Unit) {
     val initial by vm.initial.collectAsStateWithLifecycle()
     val goals by vm.goals.collectAsStateWithLifecycle()
-    val reminder = initial ?: return Page("Reminder", onBack) { Loading() }
+    val reminder = initial ?: return Page(tr("Reminder", "Przypomnienie"), onBack) { Loading() }
     var name by rememberSaveable { mutableStateOf(reminder.name) }
     var icon by rememberSaveable { mutableStateOf(reminder.icon) }
     var goalId by rememberSaveable { mutableStateOf(reminder.goalId) }
@@ -176,7 +178,7 @@ fun ReminderFormScreen(vm: ReminderFormViewModel, onBack: () -> Unit) {
     val request = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {}
     val context = LocalContext.current
 
-    Page(if (vm.isNew) "New reminder" else "Edit reminder", onBack, actions = {
+    Page(if (vm.isNew) tr("New reminder", "Nowe przypomnienie") else tr("Edit reminder", "Edytuj przypomnienie"), onBack, actions = {
         SaveAction {
             tried = true
             if (name.isNotBlank() && days != 0) {
@@ -187,36 +189,36 @@ fun ReminderFormScreen(vm: ReminderFormViewModel, onBack: () -> Unit) {
                 scope.launch { scroll.animateScrollTo(0) }
             }
         }
-        if (!vm.isNew) OverflowMenu(listOf(MenuAction("Delete reminder", destructive = true) { vm.delete(reminder, onBack) }))
+        if (!vm.isNew) OverflowMenu(listOf(MenuAction(tr("Delete reminder", "Usuń przypomnienie"), destructive = true) { vm.delete(reminder, onBack) }))
     }) { padding ->
         Column(Modifier.verticalScroll(scroll).padding(padding.plusBottom()), Arrangement.spacedBy(8.dp)) {
-            Field(name, { name = it }, "Name", Modifier.padding(horizontal = GUTTER), placeholder = "Drink water", error = "Give the reminder a name".takeIf { tried && name.isBlank() })
+            Field(name, { name = it }, tr("Name", "Nazwa"), Modifier.padding(horizontal = GUTTER), placeholder = tr("Drink water", "Pić wodę"), error = tr("Give the reminder a name", "Nazwij przypomnienie").takeIf { tried && name.isBlank() })
             Entry(
-                "Linked goal", supporting = goals?.firstOrNull { it.id == goalId }?.let { "${it.name}. Answering Done completes it." } ?: "None",
+                tr("Linked goal", "Powiązany cel"), supporting = goals?.firstOrNull { it.id == goalId }?.let { tr("${it.name}. Answering Done completes it.", "${it.name}. Odpowiedź Zrobione zalicza ten cel.") } ?: tr("None", "Brak"),
                 onClick = { pickingGoal = true },
             )
-            Segments(listOf(REMINDER_SCHEDULED, REMINDER_INTERVAL), type, { if (it == REMINDER_SCHEDULED) "At a set time" else "Repeating" }, Modifier.padding(horizontal = GUTTER)) { type = it }
-            if (type == REMINDER_SCHEDULED) Entry("Time", onClick = { pickingTime = true }, trailing = { Text(time, style = Numerals.medium) })
+            Segments(listOf(REMINDER_SCHEDULED, REMINDER_INTERVAL), type, { if (it == REMINDER_SCHEDULED) tr("At a set time", "O stałej porze") else tr("Repeating", "Cyklicznie") }, Modifier.padding(horizontal = GUTTER)) { type = it }
+            if (type == REMINDER_SCHEDULED) Entry(tr("Time", "Czas"), onClick = { pickingTime = true }, trailing = { Text(time, style = Numerals.medium) })
             else {
-                Chips((INTERVALS + interval).distinct().sorted(), { it == interval }, { "Every ${intervalText(it)}" }, Modifier.padding(horizontal = GUTTER)) { interval = it }
-                Hint("Repeats between 08:00 and 22:00.")
+                Chips((INTERVALS + interval).distinct().sorted(), { it == interval }, { tr("Every ${intervalText(it)}", "Co ${intervalText(it)}") }, Modifier.padding(horizontal = GUTTER)) { interval = it }
+                Hint(tr("Repeats between 08:00 and 22:00.", "Powtarza się od 08:00 do 22:00."))
             }
-            Section("Days")
+            Section(tr("Days", "Dni"))
             WeekdayPicker(days, Modifier.padding(horizontal = GUTTER)) { days = it }
-            if (tried && days == 0) Text("Pick at least one day", Modifier.padding(horizontal = GUTTER), color = MaterialTheme.colorScheme.error)
-            Section("Icon")
+            if (tried && days == 0) Text(tr("Pick at least one day", "Wybierz co najmniej jeden dzień"), Modifier.padding(horizontal = GUTTER), color = MaterialTheme.colorScheme.error)
+            Section(tr("Icon", "Ikona"))
             IconPicker(icon) { icon = it }
         }
     }
     if (pickingTime) TimeDialog(LocalTime.parse(time), { pickingTime = false }) { time = it.format(hourMinute) }
     if (pickingGoal) {
-        Sheet("Linked goal", { pickingGoal = false }) {
+        Sheet(tr("Linked goal", "Powiązany cel"), { pickingGoal = false }) {
             (listOf(null) + goals.orEmpty()).forEach { goal ->
-                Entry(goal?.name ?: "None", onClick = {
+                Entry(goal?.name ?: tr("None", "Brak"), onClick = {
                     goalId = goal?.id
                     if (goal != null && name.isBlank()) name = goal.name
                     pickingGoal = false
-                }, trailing = { if (goal?.id == goalId) Icon(Icons.Filled.Check, "Selected") })
+                }, trailing = { if (goal?.id == goalId) Icon(Icons.Filled.Check, tr("Selected", "Wybrane")) })
             }
         }
     }
@@ -233,7 +235,7 @@ fun ExactAlarmNotice(consequence: String) {
     }
     if (exact || Build.VERSION.SDK_INT < 31) return
     Entry(
-        "Allow exact alarms", supporting = consequence, titleColor = MaterialTheme.colorScheme.primary,
+        tr("Allow exact alarms", "Zezwól na dokładne alarmy"), supporting = consequence, titleColor = MaterialTheme.colorScheme.primary,
         onClick = { runCatching { context.startActivity(Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, "package:${context.packageName}".toUri())) } },
     )
 }

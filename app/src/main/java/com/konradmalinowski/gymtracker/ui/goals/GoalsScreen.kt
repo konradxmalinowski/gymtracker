@@ -46,13 +46,16 @@ import com.konradmalinowski.gymtracker.data.repo.GOAL_COUNTER
 import com.konradmalinowski.gymtracker.data.repo.GOAL_NUMERIC
 import com.konradmalinowski.gymtracker.data.repo.isDone
 import com.konradmalinowski.gymtracker.data.repo.isDueOn
+import com.konradmalinowski.gymtracker.domain.Noun
 import com.konradmalinowski.gymtracker.domain.WEEKDAY_SHORT
+import com.konradmalinowski.gymtracker.domain.count
 import com.konradmalinowski.gymtracker.domain.long
 import com.konradmalinowski.gymtracker.domain.monday
-import com.konradmalinowski.gymtracker.domain.monthYear
+import com.konradmalinowski.gymtracker.domain.monthAndYear
 import com.konradmalinowski.gymtracker.domain.parseDecimal
 import com.konradmalinowski.gymtracker.domain.relative
 import com.konradmalinowski.gymtracker.domain.short
+import com.konradmalinowski.gymtracker.domain.tr
 import com.konradmalinowski.gymtracker.domain.trimNumber
 import com.konradmalinowski.gymtracker.domain.weekdaysLabel
 import com.konradmalinowski.gymtracker.ui.components.BarChart
@@ -75,7 +78,6 @@ import com.konradmalinowski.gymtracker.ui.components.SaveAction
 import com.konradmalinowski.gymtracker.ui.components.Section
 import com.konradmalinowski.gymtracker.ui.components.Segments
 import com.konradmalinowski.gymtracker.ui.components.WeekdayPicker
-import com.konradmalinowski.gymtracker.ui.components.count
 import com.konradmalinowski.gymtracker.ui.components.decimalKeyboard
 import com.konradmalinowski.gymtracker.ui.components.plusBottom
 import com.konradmalinowski.gymtracker.ui.theme.Numerals
@@ -85,7 +87,10 @@ import java.time.LocalDate
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
-private enum class Span(val label: String) { DAY("Day"), WEEK("Week"), MONTH("Month") }
+private enum class Span(private val en: String, private val pl: String) { DAY("Day", "Dzień"), WEEK("Week", "Tydzień"), MONTH("Month", "Miesiąc");
+
+    val label get() = tr(en, pl)
+}
 
 @Composable
 fun GoalsScreen(vm: GoalsViewModel, openGoal: (String?) -> Unit, openReminders: () -> Unit) {
@@ -98,17 +103,17 @@ fun GoalsScreen(vm: GoalsViewModel, openGoal: (String?) -> Unit, openReminders: 
     var deleting by remember { mutableStateOf<GoalEntity?>(null) }
     val ui = state
 
-    Page("Goals", actions = {
-        IconButton(openReminders) { Icon(Icons.Outlined.NotificationsNone, "Reminders") }
-        IconButton({ openGoal(null) }) { Icon(Icons.Outlined.Add, "New goal") }
-        if ((ui?.goals?.size ?: 0) > 1) OverflowMenu(listOf(MenuAction("Reorder goals") { reordering = true }))
+    Page(tr("Goals", "Cele"), actions = {
+        IconButton(openReminders) { Icon(Icons.Outlined.NotificationsNone, tr("Reminders", "Przypomnienia")) }
+        IconButton({ openGoal(null) }) { Icon(Icons.Outlined.Add, tr("New goal", "Nowy cel")) }
+        if ((ui?.goals?.size ?: 0) > 1) OverflowMenu(listOf(MenuAction(tr("Reorder goals", "Zmień kolejność celów")) { reordering = true }))
     }) { padding ->
         if (ui == null) return@Page Loading()
         LazyColumn(contentPadding = padding.plusBottom()) {
             if (ui.goals.isEmpty()) {
                 item {
-                    Empty("No goals yet", "Track water, sleep, steps or any daily habit next to your training.") {
-                        Button({ openGoal(null) }, shape = MaterialTheme.shapes.small) { Text("Add a goal") }
+                    Empty(tr("No goals yet", "Nie masz jeszcze celów"), tr("Track water, sleep, steps or any daily habit next to your training.", "Śledź wodę, sen, kroki albo inny codzienny nawyk obok treningu.")) {
+                        Button({ openGoal(null) }, shape = MaterialTheme.shapes.small) { Text(tr("Add a goal", "Dodaj cel")) }
                     }
                 }
                 return@LazyColumn
@@ -122,8 +127,8 @@ fun GoalsScreen(vm: GoalsViewModel, openGoal: (String?) -> Unit, openReminders: 
                 }
                 val label = when (span) {
                     Span.DAY -> date.relative(today)
-                    Span.WEEK -> "${date.monday().short(today)} to ${date.monday().plusDays(6).short(today)}"
-                    Span.MONTH -> date.format(monthYear)
+                    Span.WEEK -> tr("${date.monday().short(today)} to ${date.monday().plusDays(6).short(today)}", "${date.monday().short(today)} do ${date.monday().plusDays(6).short(today)}")
+                    Span.MONTH -> date.monthAndYear()
                 }
                 DateBar(label, { vm.date.value = moved(-1) }, { vm.date.value = minOf(moved(1), today) }, date < today) { picking = true }
             }
@@ -131,15 +136,15 @@ fun GoalsScreen(vm: GoalsViewModel, openGoal: (String?) -> Unit, openReminders: 
                 Span.DAY -> {
                     val due = ui.goals.filter { it.isDueOn(date) }
                     val rest = ui.goals - due.toSet()
-                    if (due.isEmpty()) item(key = "none") { Hint("No goals planned for this day.") }
+                    if (due.isEmpty()) item(key = "none") { Hint(tr("No goals planned for this day.", "Na ten dzień nie ma celów.")) }
                     items(due, key = { it.id }) { goal ->
                         GoalRow(goal, ui.progress(goal, date), { vm.set(goal, it) }) { GoalMenu(goal, vm, openGoal) { deleting = goal } }
                     }
                     if (rest.isNotEmpty()) {
-                        item(key = "rest") { Section("Not on this day") }
+                        item(key = "rest") { Section(tr("Not on this day", "Nie w tym dniu")) }
                         items(rest, key = { it.id }) { goal ->
                             Entry(
-                                goal.name, supporting = if (goal.isEnabled) goal.activeWeekdays.weekdaysLabel() else "Paused", onClick = { openGoal(goal.id) },
+                                goal.name, supporting = if (goal.isEnabled) goal.activeWeekdays.weekdaysLabel() else tr("Paused", "Wstrzymany"), onClick = { openGoal(goal.id) },
                                 leading = { Icon(goalIcon(goal.icon), null, tint = MaterialTheme.colorScheme.onSurfaceVariant) },
                                 trailing = { GoalMenu(goal, vm, openGoal) { deleting = goal } },
                             )
@@ -153,42 +158,42 @@ fun GoalsScreen(vm: GoalsViewModel, openGoal: (String?) -> Unit, openReminders: 
                     }
                 }
                 Span.MONTH -> item(key = "month") {
-                    MonthGrid(date.withDayOfMonth(1), today, date, { day -> "${day.long()}, ${ui.score(day)?.let { "${(it * 100).toInt()} percent of goals done" } ?: "no goals"}" }, { day ->
+                    MonthGrid(date.withDayOfMonth(1), today, date, { day -> tr("${day.long()}, ${ui.score(day)?.let { "${(it * 100).toInt()} percent of goals done" } ?: "no goals"}", "${day.long()}, ${ui.score(day)?.let { "${(it * 100).toInt()} procent celów zrobionych" } ?: "brak celów"}") }, { day ->
                         ui.score(day)?.takeIf { it > 0 }?.let { MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = .25f + it * .75f) }
                     }) {
                         vm.date.value = it
                         span = Span.DAY
                     }
-                    Hint("The stronger the colour, the more of that day's goals were done.")
+                    Hint(tr("The stronger the colour, the more of that day's goals were done.", "Im mocniejszy kolor, tym więcej celów z tego dnia jest zrobionych."))
                 }
             }
             item(key = "trend") {
                 val scores = (0L..29L).map { date.minusDays(29 - it) }.filter { it <= today }.map { it to ui.score(it) }
                 val met = scores.mapNotNull { it.second }
                 if (met.isNotEmpty()) {
-                    Section("Last 30 days")
+                    Section(tr("Last 30 days", "Ostatnie 30 dni"))
                     if (met.any { it > 0 }) BarChart(
                         scores.map { (day, score) -> ChartBar(day.short(today), (score ?: 0f) * 100.0) }, { "${it.toInt()}%" },
-                        "Goals done per day, ${(met.average() * 100).toInt()} percent on average",
+                        tr("Goals done per day, ${(met.average() * 100).toInt()} percent on average", "Cele zrobione każdego dnia, średnio ${(met.average() * 100).toInt()} procent"),
                     )
-                    Hint("On average ${(met.average() * 100).toInt()}% of your goals done, ${count(met.count { it == 1f }, "perfect day")}.")
+                    Hint(tr("On average ${(met.average() * 100).toInt()}% of your goals done, ${count(met.count { it == 1f }, Noun.PERFECT_DAY)}.", "Średnio ${(met.average() * 100).toInt()}% celów zrobionych, ${count(met.count { it == 1f }, Noun.PERFECT_DAY)}."))
                 }
             }
         }
     }
     if (picking) DateDialog(date, { picking = false }) { vm.date.value = it }
-    if (reordering && ui != null) ReorderSheet("Reorder goals", ui.goals.map { it.id to it.name }, { reordering = false }) { vm.reorder(it) }
-    deleting?.let { goal -> Confirm("Delete ${goal.name}?", "Its history goes with it. Reminders linked to it stay on.", "Delete", { deleting = null }) { vm.delete(goal) } }
+    if (reordering && ui != null) ReorderSheet(tr("Reorder goals", "Zmień kolejność celów"), ui.goals.map { it.id to it.name }, { reordering = false }) { vm.reorder(it) }
+    deleting?.let { goal -> Confirm(tr("Delete ${goal.name}?", "Usunąć ${goal.name}?"), tr("Its history goes with it. Reminders linked to it stay on.", "Razem z celem zniknie jego historia. Powiązane przypomnienia zostaną."), tr("Delete", "Usuń"), { deleting = null }) { vm.delete(goal) } }
 }
 
 @Composable
 private fun GoalMenu(goal: GoalEntity, vm: GoalsViewModel, openGoal: (String) -> Unit, onDelete: () -> Unit) = OverflowMenu(
     listOf(
-        MenuAction("Edit") { openGoal(goal.id) },
-        MenuAction(if (goal.isEnabled) "Pause" else "Resume") { vm.setEnabled(goal, !goal.isEnabled) },
-        MenuAction("Delete", destructive = true, onClick = onDelete),
+        MenuAction(tr("Edit", "Edytuj")) { openGoal(goal.id) },
+        MenuAction(if (goal.isEnabled) tr("Pause", "Wstrzymaj") else tr("Resume", "Wróć")) { vm.setEnabled(goal, !goal.isEnabled) },
+        MenuAction(tr("Delete", "Usuń"), destructive = true, onClick = onDelete),
     ),
-    "Options for ${goal.name}",
+    tr("Options for ${goal.name}", "Opcje: ${goal.name}"),
 )
 
 /** Goals down the side, days across: a filled cell means done. */
@@ -199,7 +204,7 @@ private fun WeekTable(ui: GoalsUi, monday: LocalDate, today: LocalDate, onDay: (
         Spacer(Modifier.weight(1f))
         days.forEachIndexed { i, day ->
             Column(
-                Modifier.width(36.dp).clickable(day <= today, onClickLabel = "Open ${day.long()}") { onDay(day) }.heightIn(min = 48.dp),
+                Modifier.width(36.dp).clickable(day <= today, onClickLabel = tr("Open ${day.long()}", "Otwórz ${day.long()}")) { onDay(day) }.heightIn(min = 48.dp),
                 Arrangement.Center, Alignment.CenterHorizontally,
             ) {
                 Text(WEEKDAY_SHORT[i].take(1), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -211,7 +216,7 @@ private fun WeekTable(ui: GoalsUi, monday: LocalDate, today: LocalDate, onDay: (
         Rule()
         val done = days.filter { goal.isDueOn(it) && goal.isDone(ui.progress(goal, it)) }
         Row(
-            Modifier.heightIn(min = 48.dp).semantics(mergeDescendants = true) { contentDescription = "${goal.name}, done on ${count(done.size, "day")}" },
+            Modifier.heightIn(min = 48.dp).semantics(mergeDescendants = true) { contentDescription = tr("${goal.name}, done on ${count(done.size, Noun.DAY)}", "${goal.name}, zrobione: ${count(done.size, Noun.DAY)}") },
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(goal.name, Modifier.weight(1f).padding(end = 8.dp).clearAndSetSemantics {}, style = MaterialTheme.typography.bodyMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
@@ -233,7 +238,7 @@ private fun WeekTable(ui: GoalsUi, monday: LocalDate, today: LocalDate, onDay: (
 @Composable
 fun GoalFormScreen(vm: GoalFormViewModel, onBack: () -> Unit) {
     val initial by vm.initial.collectAsStateWithLifecycle()
-    val goal = initial ?: return Page("Goal", onBack) { Loading() }
+    val goal = initial ?: return Page(tr("Goal", "Cel"), onBack) { Loading() }
     var name by rememberSaveable { mutableStateOf(goal.name) }
     var type by rememberSaveable { mutableStateOf(goal.goalType) }
     var target by rememberSaveable { mutableStateOf(goal.targetValue?.let { trimNumber(it) }.orEmpty()) }
@@ -246,7 +251,7 @@ fun GoalFormScreen(vm: GoalFormViewModel, onBack: () -> Unit) {
     val amount = parseDecimal(target)?.takeIf { it > 0 }
     val valid = name.isNotBlank() && days != 0 && (type == GOAL_BOOLEAN || amount != null)
 
-    Page(if (vm.isNew) "New goal" else "Edit goal", onBack, actions = {
+    Page(if (vm.isNew) tr("New goal", "Nowy cel") else tr("Edit goal", "Edytuj cel"), onBack, actions = {
         SaveAction {
             tried = true
             if (valid) vm.save(goal.copy(name = name.trim(), goalType = type, targetValue = if (type == GOAL_BOOLEAN) null else amount, unit = unit.trim().ifEmpty { null }.takeIf { type != GOAL_BOOLEAN }, activeWeekdays = days, icon = icon), onBack)
@@ -254,26 +259,26 @@ fun GoalFormScreen(vm: GoalFormViewModel, onBack: () -> Unit) {
         }
     }) { padding ->
         Column(Modifier.verticalScroll(scroll).padding(padding.plusBottom()), Arrangement.spacedBy(12.dp)) {
-            Field(name, { name = it }, "Name", Modifier.padding(horizontal = GUTTER), placeholder = "Drink water", error = "Give the goal a name".takeIf { tried && name.isBlank() })
-            Section("How do you track it?")
-            Segments(listOf(GOAL_BOOLEAN, GOAL_COUNTER, GOAL_NUMERIC), type, { mapOf(GOAL_BOOLEAN to "Yes or no", GOAL_COUNTER to "Count", GOAL_NUMERIC to "Amount").getValue(it) }, Modifier.padding(horizontal = GUTTER)) { type = it }
+            Field(name, { name = it }, tr("Name", "Nazwa"), Modifier.padding(horizontal = GUTTER), placeholder = tr("Drink water", "Pić wodę"), error = tr("Give the goal a name", "Nazwij cel").takeIf { tried && name.isBlank() })
+            Section(tr("How do you track it?", "Jak go śledzisz?"))
+            Segments(listOf(GOAL_BOOLEAN, GOAL_COUNTER, GOAL_NUMERIC), type, { mapOf(GOAL_BOOLEAN to tr("Yes or no", "Tak lub nie"), GOAL_COUNTER to tr("Count", "Licznik"), GOAL_NUMERIC to tr("Amount", "Ilość")).getValue(it) }, Modifier.padding(horizontal = GUTTER)) { type = it }
             Hint(
                 when (type) {
-                    GOAL_BOOLEAN -> "One tick a day."
-                    GOAL_COUNTER -> "Tap plus each time, such as 8 glasses of water."
-                    else -> "Type in the day's total, such as 10,000 steps."
+                    GOAL_BOOLEAN -> tr("One tick a day.", "Jedno odhaczenie dziennie.")
+                    GOAL_COUNTER -> tr("Tap plus each time, such as 8 glasses of water.", "Plus za każdym razem, na przykład 8 szklanek wody.")
+                    else -> tr("Type in the day's total, such as 10,000 steps.", "Wpisujesz sumę z dnia, na przykład 10 000 kroków.")
                 },
             )
             if (type != GOAL_BOOLEAN) {
                 Row(Modifier.padding(horizontal = GUTTER), Arrangement.spacedBy(12.dp)) {
-                    Field(target, { target = it }, "Daily target", Modifier.weight(1f), keyboard = decimalKeyboard, error = "Enter a number above 0".takeIf { tried && amount == null })
-                    Field(unit, { unit = it }, "Unit (optional)", Modifier.weight(1f), placeholder = "glasses")
+                    Field(target, { target = it }, tr("Daily target", "Cel dzienny"), Modifier.weight(1f), keyboard = decimalKeyboard, error = tr("Enter a number above 0", "Podaj liczbę większą od 0").takeIf { tried && amount == null })
+                    Field(unit, { unit = it }, tr("Unit (optional)", "Jednostka (opcjonalnie)"), Modifier.weight(1f), placeholder = tr("glasses", "szklanek"))
                 }
             }
-            Section("Days")
+            Section(tr("Days", "Dni"))
             WeekdayPicker(days, Modifier.padding(horizontal = GUTTER)) { days = it }
-            if (tried && days == 0) Text("Pick at least one day", Modifier.padding(horizontal = GUTTER), color = MaterialTheme.colorScheme.error)
-            Section("Icon")
+            if (tried && days == 0) Text(tr("Pick at least one day", "Wybierz co najmniej jeden dzień"), Modifier.padding(horizontal = GUTTER), color = MaterialTheme.colorScheme.error)
+            Section(tr("Icon", "Ikona"))
             IconPicker(icon) { icon = it }
         }
     }

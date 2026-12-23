@@ -10,15 +10,19 @@ import com.konradmalinowski.gymtracker.data.db.RecordRow
 import com.konradmalinowski.gymtracker.data.db.SessionEntity
 import com.konradmalinowski.gymtracker.data.db.SessionExerciseEntity
 import com.konradmalinowski.gymtracker.data.db.SetEntity
+import com.konradmalinowski.gymtracker.data.settings.Settings
 import com.konradmalinowski.gymtracker.data.settings.SettingsRepository
 import com.konradmalinowski.gymtracker.domain.SetType
 import com.konradmalinowski.gymtracker.domain.SetValues
+import com.konradmalinowski.gymtracker.domain.TrackingType
+import com.konradmalinowski.gymtracker.domain.deloadSets
+import com.konradmalinowski.gymtracker.domain.deloadWeight
+import com.konradmalinowski.gymtracker.domain.isDeload
 import com.konradmalinowski.gymtracker.domain.newId
 import com.konradmalinowski.gymtracker.domain.toLocalDate
+import com.konradmalinowski.gymtracker.domain.tr
 import com.konradmalinowski.gymtracker.domain.volumeOf
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.map
+import com.konradmalinowski.gymtracker.domain.warmupSets
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.ZoneId
@@ -26,6 +30,9 @@ import javax.inject.Inject
 import javax.inject.Singleton
 import kotlin.math.max
 import kotlin.math.roundToInt
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.map
 
 data class LoggedExercise(
     val entry: SessionExerciseEntity,
@@ -38,6 +45,9 @@ data class LoggedExercise(
 data class SessionDetail(val session: SessionEntity, val exercises: List<LoggedExercise>)
 
 data class SetCompletion(val records: List<RecordEntity>, val restSeconds: Int?)
+
+/** Name in the language of the app. Exercises people add themselves have only one. */
+val ExerciseEntity.title get() = tr(nameEn, namePl ?: nameEn)
 
 val SetEntity.type get() = SetType.of(setType)
 val SetEntity.values get() = SetValues(weightKg, reps, durationSeconds, distanceM, rpe)
@@ -99,6 +109,7 @@ class WorkoutRepository @Inject constructor(
         )
     }
 
+    suspend fun exerciseOfEntry(entryId: String) = dao.exercise(entryId)?.let { db.exercises().find(it.exerciseId) }
     suspend fun activeSession() = dao.active()
     suspend fun lastSets(exerciseId: String, exceptSession: String) = dao.lastSets(exerciseId, exceptSession)
 
@@ -113,18 +124,20 @@ class WorkoutRepository @Inject constructor(
 
     /** Returns the running workout when there is one: only a single workout can be in progress. */
     suspend fun startEmpty(): String = db.withTransaction {
-        dao.active()?.id ?: newSession("Quick start").also { dao.insertSession(it) }.id
+        dao.active()?.id ?: newSession(tr("Quick start", "Szybki start")).copy(isDeload = isDeload(settings.current().deloadUntil, LocalDate.now())).also { dao.insertSession(it) }.id
     }
 
     suspend fun startFromPlanDay(planDayId: String): String = db.withTransaction {
         dao.active()?.let { return@withTransaction it.id }
         val day = requireNotNull(db.plans().day(planDayId)) { "Plan day not found" }
+        val options = settings.current()
         val plan = db.plans().plan(day.planId)
         val session = newSession(day.name).copy(
             planId = plan?.id,
             planDayId = day.id,
             planNameSnapshot = plan?.name,
             planDayNameSnapshot = day.name,
+            isDeload = isDeload(options.deloadUntil, LocalDate.now()),
         )
         dao.insertSession(session)
         val planned = db.plans().dayExercises(planDayId)
@@ -132,23 +145,122 @@ class WorkoutRepository @Inject constructor(
             entryFor(session.id, row.exerciseId, index).copy(supersetGroup = row.supersetGroup, restSecondsOverride = row.restSeconds, note = row.note)
         }
         dao.upsertExercises(entries)
-        entries.zip(planned).forEach { (entry, row) -> prepareSets(entry, row.targetSets ?: 1) }
+        entries.zip(planned).forEach { (entry, row) -> prepareSets(entry, row.targetSets ?: 1, session.isDeload, options) }
         session.id
     }
 
     /** Lays out unticked sets filled with last time's numbers. [finish] drops the ones nobody ticked. */
-    private suspend fun prepareSets(entry: SessionExerciseEntity, count: Int) {
+    private suspend fun prepareSets(entry: SessionExerciseEntity, planned: Int, deload: Boolean, options: Settings) {
+        val count = if (deload) deloadSets(planned) else planned
         val last = dao.lastSets(entry.exerciseId, entry.sessionId).filter { SetType.of(it.setType).counted }
         dao.upsertSets(
             List(count) { index ->
                 val source = last.getOrNull(index) ?: last.lastOrNull()
                 SetEntity(
                     sessionExerciseId = entry.id, sessionId = entry.sessionId, exerciseId = entry.exerciseId, setIndex = index,
-                    weightKg = source?.weightKg, reps = source?.reps, durationSeconds = source?.durationSeconds, distanceM = source?.distanceM,
+                    weightKg = source?.weightKg?.let { if (deload) deloadWeight(it, options.weightUnit) else it }, reps = source?.reps, durationSeconds = source?.durationSeconds, distanceM = source?.distanceM,
                     performedAt = now(), createdAt = now(), updatedAt = now(),
                 )
             },
         )
+        if (options.autoWarmup && db.exercises().find(entry.exerciseId)?.mechanic == "compound") addWarmup(entry.id)
+    }
+
+    /**
+     * Puts warm-up sets in front, worked out from the first set still to do. Warm-ups nobody ticked yet are replaced.
+     * Returns the previous sets for undo, or null when there is no weight to work from.
+     */
+    suspend fun addWarmup(entryId: String): List<SetEntity>? = db.withTransaction {
+        val entry = dao.exercise(entryId) ?: return@withTransaction null
+        val exercise = db.exercises().find(entry.exerciseId) ?: return@withTransaction null
+        if (TrackingType.of(exercise.trackingType) != TrackingType.WEIGHT_REPS) return@withTransaction null
+        val before = dao.exerciseSets(entryId)
+        val parents = orderSets(before).filter { it.parentSetId == null }
+        val counted = parents.filter { it.type.counted }
+        val working = (counted.firstOrNull { !it.isCompleted } ?: counted.firstOrNull())?.weightKg ?: return@withTransaction null
+        val options = settings.current()
+        val bar = when (exercise.equipmentSlug) {
+            "barbell" -> options.barWeightKg
+            "e-z curl bar" -> options.ezBarWeightKg
+            else -> 0.0
+        }
+        val steps = warmupSets(working, bar, options.weightUnit).ifEmpty { return@withTransaction null }
+        val at = now()
+        val stale = parents.filter { it.type == SetType.WARMUP && !it.isCompleted }
+        stale.forEach { dao.softDeleteSet(it.id, at) }
+        val (ticked, rest) = (parents - stale.toSet()).partition { it.type == SetType.WARMUP }
+        val added = steps.map {
+            SetEntity(
+                sessionExerciseId = entry.id, sessionId = entry.sessionId, exerciseId = entry.exerciseId, setIndex = 0, setType = SetType.WARMUP.key,
+                weightKg = it.weightKg, reps = it.reps, performedAt = at, createdAt = at, updatedAt = at,
+            )
+        }
+        dao.upsertSets((ticked + added + rest).mapIndexed { index, set -> set.copy(setIndex = index, updatedAt = at) })
+        before
+    }
+
+    suspend fun undoWarmup(entryId: String, before: List<SetEntity>) = db.withTransaction {
+        val kept = before.mapTo(mutableSetOf()) { it.id }
+        val now = dao.exerciseSets(entryId)
+        now.filter { it.id !in kept && it.type == SetType.WARMUP && !it.isCompleted }.forEach { dao.softDeleteSet(it.id, now()) }
+        dao.upsertSets(before.filter { it.type == SetType.WARMUP && !it.isCompleted }.map { it.copy(updatedAt = now()) })
+    }
+
+    /** Lays the same workout out again, with the numbers lifted then. Null when another workout is running. */
+    suspend fun repeat(sessionId: String): String? = db.withTransaction {
+        if (dao.active() != null) return@withTransaction null
+        val source = dao.session(sessionId) ?: return@withTransaction null
+        val options = settings.current()
+        val session = newSession(source.title).copy(
+            planId = source.planId, planDayId = source.planDayId, planNameSnapshot = source.planNameSnapshot,
+            planDayNameSnapshot = source.planDayNameSnapshot, isDeload = isDeload(options.deloadUntil, LocalDate.now()),
+        )
+        dao.insertSession(session)
+        val sets = dao.sessionSets(sessionId).groupBy { it.sessionExerciseId }
+        dao.exercises(sessionId).filter { db.exercises().find(it.exerciseId)?.deletedAt == null }.forEachIndexed { index, old ->
+            val entry = entryFor(session.id, old.exerciseId, index)
+                .copy(supersetGroup = old.supersetGroup, restSecondsOverride = old.restSecondsOverride)
+            dao.upsertExercises(listOf(entry))
+            val ids = mutableMapOf<String, String>()
+            val copies = orderSets(sets[old.id].orEmpty()).map { set ->
+                val id = newId().also { ids[set.id] = it }
+                set.copy(
+                    id = id, sessionExerciseId = entry.id, sessionId = session.id, parentSetId = set.parentSetId?.let { ids[it] },
+                    weightKg = set.weightKg?.let { if (session.isDeload) deloadWeight(it, options.weightUnit) else it },
+                    rpe = null, note = null, isCompleted = false, completedAt = null, performedAt = now(), createdAt = now(), updatedAt = now(),
+                )
+            }
+            val kept = if (session.isDeload) deloadSets(copies.count { it.type.counted && it.parentSetId == null }) else Int.MAX_VALUE
+            val dropped = copies.filter { it.type.counted && it.parentSetId == null }.drop(kept).mapTo(mutableSetOf()) { it.id }
+            dao.upsertSets(copies.filter { it.id !in dropped && it.parentSetId !in dropped })
+        }
+        dissolveLoneSupersets(session.id)
+        session.id
+    }
+
+    /** Work already ticked stays with the old exercise; only what is still open moves to the new one. */
+    suspend fun swapExercise(entryId: String, exerciseId: String) = db.withTransaction {
+        val entry = dao.exercise(entryId) ?: return@withTransaction
+        if (entry.exerciseId == exerciseId) return@withTransaction
+        val options = settings.current()
+        val at = now()
+        val sets = dao.exerciseSets(entryId)
+        val open = sets.filter { !it.isCompleted && it.parentSetId == null }
+        val started = sets.any { it.isCompleted }
+        sets.filter { !it.isCompleted }.forEach { dao.softDeleteSet(it.id, at) }
+        val fresh = entryFor(entry.sessionId, exerciseId, entry.sortOrder + if (started) 1 else 0)
+            .copy(supersetGroup = entry.supersetGroup, restSecondsOverride = entry.restSecondsOverride)
+        if (started) {
+            dao.upsertExercises(dao.exercises(entry.sessionId).filter { it.sortOrder > entry.sortOrder }.map { it.copy(sortOrder = it.sortOrder + 1, updatedAt = at) })
+        } else {
+            dao.upsertExercises(listOf(entry.copy(deletedAt = at, updatedAt = at)))
+        }
+        dao.upsertExercises(listOf(fresh))
+        // The set count is already the reduced one in a deload week.
+        prepareSets(fresh, open.count { it.type.counted }.coerceAtLeast(1), deload = false, options)
+        if (dao.session(entry.sessionId)?.isDeload == true) {
+            dao.upsertSets(dao.exerciseSets(fresh.id).map { it.copy(weightKg = it.weightKg?.let { kg -> deloadWeight(kg, options.weightUnit) }) })
+        }
     }
 
     /** Logs a workout after the fact. It stays editable from history. */
@@ -165,7 +277,7 @@ class WorkoutRepository @Inject constructor(
     private suspend fun entryFor(sessionId: String, exerciseId: String, order: Int): SessionExerciseEntity {
         val exercise = requireNotNull(db.exercises().find(exerciseId)) { "Exercise not found" }
         val name = db.exercises().userData(exerciseId)?.displayNameOverride
-            ?: exercise.namePl?.let { "${exercise.nameEn} ($it)" } ?: exercise.nameEn
+            ?: exercise.title
         return SessionExerciseEntity(
             sessionId = sessionId, exerciseId = exerciseId, exerciseNameSnapshot = name, sortOrder = order,
             createdAt = now(), updatedAt = now(),
@@ -176,7 +288,8 @@ class WorkoutRepository @Inject constructor(
         val start = (dao.exercises(sessionId).maxOfOrNull { it.sortOrder } ?: -1) + 1
         val entries = exerciseIds.mapIndexed { i, id -> entryFor(sessionId, id, start + i) }
         dao.upsertExercises(entries)
-        if (dao.session(sessionId)?.status == "in_progress") entries.forEach { prepareSets(it, 1) }
+        val session = dao.session(sessionId)
+        if (session?.status == "in_progress") entries.forEach { prepareSets(it, 1, session.isDeload, settings.current()) }
     }
 
     /** Returns the deletion timestamp, which [restoreExercise] needs to bring back exactly these sets. */
@@ -372,11 +485,14 @@ class WorkoutRepository @Inject constructor(
         dao.exercises(sessionId).map { it.exerciseId }.distinct().forEach { records.rebuild(it) }
     }
 
-    suspend fun delete(sessionId: String) = db.withTransaction {
-        val exercises = dao.exercises(sessionId).map { it.exerciseId }.distinct()
-        dao.deleteSession(sessionId)
-        exercises.forEach { records.rebuild(it) }
-        dao.refreshLastPerformed()
+    suspend fun delete(sessionId: String) {
+        db.withTransaction {
+            val exercises = dao.exercises(sessionId).map { it.exerciseId }.distinct()
+            dao.deleteSession(sessionId)
+            exercises.forEach { records.rebuild(it) }
+            dao.refreshLastPerformed()
+        }
+        settings.queueHealthDeletes(listOf(sessionId))
     }
 
     suspend fun rename(sessionId: String, title: String) = editSession(sessionId) { it.copy(title = title.trim().ifEmpty { it.title }) }

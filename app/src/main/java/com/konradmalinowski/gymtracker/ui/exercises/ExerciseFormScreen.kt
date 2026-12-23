@@ -24,7 +24,8 @@ import com.konradmalinowski.gymtracker.domain.MUSCLES
 import com.konradmalinowski.gymtracker.domain.TrackingType
 import com.konradmalinowski.gymtracker.domain.equipmentLabel
 import com.konradmalinowski.gymtracker.domain.muscleLabel
-import com.konradmalinowski.gymtracker.domain.sentenceCase
+import com.konradmalinowski.gymtracker.domain.categoryLabel
+import com.konradmalinowski.gymtracker.domain.tr
 import com.konradmalinowski.gymtracker.ui.components.Chips
 import com.konradmalinowski.gymtracker.ui.components.Field
 import com.konradmalinowski.gymtracker.ui.components.GUTTER
@@ -42,7 +43,7 @@ import kotlinx.coroutines.launch
 @Composable
 fun ExerciseFormScreen(vm: ExerciseFormViewModel, onBack: () -> Unit) {
     val initial by vm.initial.collectAsStateWithLifecycle()
-    val form = initial ?: return Page("Exercise", onBack) { Loading() }
+    val form = initial ?: return Page(tr("Exercise", "Ćwiczenie"), onBack) { Loading() }
     var name by rememberSaveable { mutableStateOf(form.name) }
     var equipment by rememberSaveable { mutableStateOf(form.equipment) }
     var category by rememberSaveable { mutableStateOf(form.category) }
@@ -58,7 +59,7 @@ fun ExerciseFormScreen(vm: ExerciseFormViewModel, onBack: () -> Unit) {
     val muscles = MUSCLES.map { it.slug }
     fun ArrayList<String>.toggled(item: String) = ArrayList(if (item in this) this - item else this + item)
 
-    Page(if (vm.isNew) "New exercise" else "Edit exercise", onBack, actions = {
+    Page(if (vm.isNew) tr("New exercise", "Nowe ćwiczenie") else tr("Edit exercise", "Edytuj ćwiczenie"), onBack, actions = {
         SaveAction {
             tried = true
             if (name.isNotBlank() && primary.isNotEmpty()) {
@@ -69,20 +70,20 @@ fun ExerciseFormScreen(vm: ExerciseFormViewModel, onBack: () -> Unit) {
         }
     }) { padding ->
         Column(Modifier.verticalScroll(scroll).padding(padding.plusBottom())) {
-            Field(name, { name = it }, "Name", inset, error = "Give the exercise a name".takeIf { tried && name.isBlank() })
-            Section("What do you log?")
+            Field(name, { name = it }, tr("Name", "Nazwa"), inset, error = tr("Give the exercise a name", "Nazwij ćwiczenie").takeIf { tried && name.isBlank() })
+            Section(tr("What do you log?", "Co zapisujesz?"))
             Chips(TrackingType.entries, { it == tracking }, { it.label }, inset) { tracking = it }
-            Section("Main muscles")
-            if (tried && primary.isEmpty()) Text("Pick at least one", inset.padding(bottom = 4.dp), color = MaterialTheme.colorScheme.error)
+            Section(tr("Main muscles", "Główne mięśnie"))
+            if (tried && primary.isEmpty()) Text(tr("Pick at least one", "Wybierz co najmniej jeden"), inset.padding(bottom = 4.dp), color = MaterialTheme.colorScheme.error)
             Chips(muscles, { it in primary }, ::muscleLabel, inset) { primary = primary.toggled(it) }
-            Section("Also works (optional)")
+            Section(tr("Also works (optional)", "Pracują też (opcjonalnie)"))
             Chips(muscles.filter { it !in primary }, { it in secondary }, ::muscleLabel, inset) { secondary = secondary.toggled(it) }
-            Section("Equipment (optional)")
+            Section(tr("Equipment (optional)", "Sprzęt (opcjonalnie)"))
             Chips(EQUIPMENT.map { it.slug }, { it == equipment }, { equipmentLabel(it).orEmpty() }, inset) { equipment = it.takeIf { it != equipment } }
-            Section("Category")
-            Chips(CATEGORIES, { it == category }, String::sentenceCase, inset) { category = it }
-            Section("Instructions (optional)")
-            OutlinedTextField(steps, { steps = it }, inset.fillMaxWidth(), placeholder = { Text("One step per line") }, minLines = 3, keyboardOptions = sentenceKeyboard, shape = MaterialTheme.shapes.small)
+            Section(tr("Category", "Kategoria"))
+            Chips(CATEGORIES, { it == category }, ::categoryLabel, inset) { category = it }
+            Section(tr("Instructions (optional)", "Instrukcja (opcjonalnie)"))
+            OutlinedTextField(steps, { steps = it }, inset.fillMaxWidth(), placeholder = { Text(tr("One step per line", "Jeden krok w każdym wierszu")) }, minLines = 3, keyboardOptions = sentenceKeyboard, shape = MaterialTheme.shapes.small)
         }
     }
 }

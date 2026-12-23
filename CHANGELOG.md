@@ -5,6 +5,36 @@ All notable changes to this project are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.1.0] - 2026-12-23
+
+Installs over 2.0.0 and keeps all data.
+
+### Added
+
+- Workouts: warm-up sets worked out from the working weight, a stopwatch for
+  timed exercises, extra weight on bodyweight exercises, swapping an exercise
+  for a similar one, and a hint for what comes next in a superset
+- Repeating a past workout, or saving it as a plan day
+- Ready-made plans, plans shared and imported as a file, and training weekdays
+  for each plan day
+- Deload week with fewer sets and lighter weights
+- Weekly sets per muscle against a target you set
+- Goals for exercises and body measurements, drawn on the chart
+- A list of exercises that stopped improving
+- Month summary to share as an image
+- Weekly backup to a folder you choose, and a full ZIP backup with photos
+- Home screen widget with the next workout
+- Health Connect: finished workouts can be written there and body weight read
+  from it. Both are off until you turn them on
+- Polish translation, including exercise names. The app follows the phone
+  language or the one picked in Settings. Exercise instructions stay in English
+
+### Fixed
+
+- Exercises of a plan day are listed in plan order
+- The import preview no longer counts deleted entries and discarded workouts,
+  and scrolls into view after choosing a file
+
 ## [2.0.0] - 2026-12-23
 
 GymTracker is now a native Android app, rewritten from scratch in Kotlin and

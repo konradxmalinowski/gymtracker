@@ -125,6 +125,7 @@ data class PlanDayEntity(
     val name: String,
     val note: String? = null,
     @ColumnInfo(name = "sort_order") val sortOrder: Int = 0,
+    @ColumnInfo(defaultValue = "0") val weekdays: Int = 0,
     @ColumnInfo(name = "created_at") val createdAt: Long,
     @ColumnInfo(name = "updated_at") val updatedAt: Long,
     @ColumnInfo(name = "deleted_at") val deletedAt: Long? = null,
@@ -182,6 +183,7 @@ data class SessionEntity(
     @ColumnInfo(name = "total_reps") val totalReps: Int? = null,
     @ColumnInfo(name = "estimated_kcal") val estimatedKcal: Int? = null,
     val notes: String? = null,
+    @ColumnInfo(name = "is_deload", defaultValue = "0") val isDeload: Boolean = false,
     @ColumnInfo(name = "created_at") val createdAt: Long,
     @ColumnInfo(name = "updated_at") val updatedAt: Long,
     @ColumnInfo(name = "deleted_at") val deletedAt: Long? = null,
@@ -385,4 +387,29 @@ data class ReminderResponseEntity(
     val response: String,
     @ColumnInfo(name = "responded_at") val respondedAt: Long,
     @ColumnInfo(name = "created_at") val createdAt: Long,
+)
+
+/** A value to reach: the heaviest set of an exercise, or a body measurement. */
+@Entity(
+    tableName = "target",
+    foreignKeys = [
+        ForeignKey(ExerciseEntity::class, ["id"], ["exercise_id"], onDelete = ForeignKey.CASCADE),
+    ],
+    indices = [Index("exercise_id")],
+)
+data class TargetEntity(
+    @PrimaryKey val id: String = newId(),
+    @ColumnInfo(name = "exercise_id") val exerciseId: String? = null,
+    val metric: String? = null,
+    val value: Double,
+    @ColumnInfo(name = "created_at") val createdAt: Long,
+    @ColumnInfo(name = "updated_at") val updatedAt: Long,
+    @ColumnInfo(name = "deleted_at") val deletedAt: Long? = null,
+)
+
+/** Single row telling the queries which exercise names to return, so every list refreshes when the language changes. */
+@Entity(tableName = "language")
+data class LanguageEntity(
+    @PrimaryKey val id: Int = 1,
+    val polish: Boolean,
 )
