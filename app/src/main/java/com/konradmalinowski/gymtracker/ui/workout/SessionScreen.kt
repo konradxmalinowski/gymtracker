@@ -11,8 +11,10 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material3.Button
@@ -35,6 +37,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.konradmalinowski.gymtracker.data.db.RecordRow
 import com.konradmalinowski.gymtracker.data.db.SessionEntity
+import com.konradmalinowski.gymtracker.data.db.WorkingSetView
 import com.konradmalinowski.gymtracker.data.repo.LoggedExercise
 import com.konradmalinowski.gymtracker.data.repo.SessionDetail
 import com.konradmalinowski.gymtracker.data.repo.setLabels
@@ -48,7 +51,11 @@ import com.konradmalinowski.gymtracker.domain.count
 import com.konradmalinowski.gymtracker.domain.describeSet
 import com.konradmalinowski.gymtracker.domain.formatDuration
 import com.konradmalinowski.gymtracker.domain.long
+import com.konradmalinowski.gymtracker.domain.percentChange
 import com.konradmalinowski.gymtracker.domain.relative
+import com.konradmalinowski.gymtracker.domain.setDelta
+import com.konradmalinowski.gymtracker.domain.short
+import com.konradmalinowski.gymtracker.domain.signedPercent
 import com.konradmalinowski.gymtracker.domain.tr
 import com.konradmalinowski.gymtracker.domain.trimNumber
 import com.konradmalinowski.gymtracker.ui.components.Confirm
@@ -66,6 +73,7 @@ import com.konradmalinowski.gymtracker.ui.components.Rule
 import com.konradmalinowski.gymtracker.ui.components.Section
 import com.konradmalinowski.gymtracker.ui.components.ShareImageSheet
 import com.konradmalinowski.gymtracker.ui.components.Sheet
+import com.konradmalinowski.gymtracker.ui.components.Tally
 import com.konradmalinowski.gymtracker.ui.components.TextDialog
 import com.konradmalinowski.gymtracker.ui.components.numberKeyboard
 import com.konradmalinowski.gymtracker.ui.components.plusBottom
@@ -129,7 +137,8 @@ fun SessionScreen(
             if (!editing) {
                 item(key = "summary") {
                     if (justFinished) Text(tr("Workout done", "Trening zakończony"), Modifier.padding(horizontal = GUTTER, vertical = 8.dp), style = MaterialTheme.typography.headlineMedium)
-                    SessionFigures(session, Modifier.padding(horizontal = GUTTER, vertical = 12.dp))
+                    SessionFigures(session, Modifier.padding(horizontal = GUTTER, vertical = 12.dp), ui.previous)
+                    ui.previous?.let { Hint(tr("Compared with ${LocalDate.parse(it.localDate).short()}.", "W porównaniu z ${LocalDate.parse(it.localDate).short()}.")) }
                     session.notes?.let { Text(it, Modifier.padding(horizontal = GUTTER, vertical = 8.dp), style = MaterialTheme.typography.bodyLarge) }
                 }
                 if (ui.records.isNotEmpty()) {
@@ -138,14 +147,17 @@ fun SessionScreen(
                         RecordEntry(row.exerciseName, row.record.title(), row.record) { openExercise(row.record.exerciseId) }
                     }
                 }
-                item(key = "sets-title") { Section(tr("Sets", "Serie")) }
-                items(detail.exercises, key = { it.entry.id }) { item ->
-                    Rule()
-                    LoggedSummary(item, settings.weightUnit) { openExercise(item.entry.exerciseId) }
+                item(key = "sets-title") {
+                    Section(tr("Sets", "Serie"))
+                    if (ui.last.values.any { it.isNotEmpty() }) Hint(tr("On the right, the change since the last workout with that exercise.", "Po prawej zmiana względem ostatniego treningu z tym ćwiczeniem."))
+                }
+                itemsIndexed(detail.exercises, key = { _, item -> item.entry.id }) { index, item ->
+                    if (index > 0) Rule(GUTTER)
+                    LoggedSummary(item, ui.last[item.entry.exerciseId].orEmpty(), settings.weightUnit) { openExercise(item.entry.exerciseId) }
                 }
             } else {
                 if (detail.exercises.isEmpty()) item(key = "empty") { Empty(tr("What did you do?", "Co było w treningu?"), tr("Add the exercises, then fill in the sets.", "Dodaj ćwiczenia, a potem uzupełnij serie.")) }
-                exerciseLog(ui, live = false, vm, dialogs, openExercise = openExercise)
+                exerciseLog(ui, vm, dialogs, openExercise)
                 item(key = "add") {
                     Rule()
                     OutlinedButton(onAddExercise, Modifier.fillMaxWidth().padding(GUTTER).heightIn(min = 48.dp), shape = MaterialTheme.shapes.small) { Text(tr("Add exercise", "Dodaj ćwiczenie")) }
@@ -154,7 +166,7 @@ fun SessionScreen(
         }
     }
 
-    LogDialogHost(ui, live = false, vm, dialogs)
+    LogDialogHost(ui, vm, dialogs)
     when (dialog) {
         "plan" -> {
             val plans by vm.planList.collectAsStateWithLifecycle()
@@ -187,29 +199,42 @@ fun SessionScreen(
 }
 
 @Composable
-private fun SessionFigures(session: SessionEntity, modifier: Modifier = Modifier) {
+private fun SessionFigures(session: SessionEntity, modifier: Modifier = Modifier, previous: SessionEntity? = null) {
+    fun change(value: (SessionEntity) -> Number?): String? {
+        val before = previous?.let(value)?.toDouble() ?: return null
+        return percentChange((value(session) ?: 0).toDouble(), before)?.let(::signedPercent)
+    }
     val settings = LocalSettings.current
     FlowRow(modifier, horizontalArrangement = Arrangement.spacedBy(28.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Figure(settings.weightUnit.volume(session.totalVolumeKg ?: 0.0), tr("Volume", "Objętość"))
-        session.durationSeconds?.takeIf { it > 0 }?.let { Figure(formatDuration(it), tr("Duration", "Czas trwania")) }
-        Figure("${session.totalSets ?: 0}", tr("Sets", "Serie"))
-        Figure("${session.totalReps ?: 0}", tr("Reps", "Powtórzenia"))
+        Figure(settings.weightUnit.volume(session.totalVolumeKg ?: 0.0), tr("Volume", "Objętość"), context = change { it.totalVolumeKg })
+        session.durationSeconds?.takeIf { it > 0 }?.let { Figure(formatDuration(it), tr("Duration", "Czas trwania"), context = change { it.durationSeconds }) }
+        Figure("${session.totalSets ?: 0}", tr("Sets", "Serie"), context = change { it.totalSets })
+        Figure("${session.totalReps ?: 0}", tr("Reps", "Powtórzenia"), context = change { it.totalReps })
         if (settings.showCalories) session.estimatedKcal?.let { Figure("~$it kcal", tr("Calories, a rough estimate", "Kalorie, przybliżenie")) }
     }
 }
 
 @Composable
-private fun LoggedSummary(item: LoggedExercise, unit: WeightUnit, onClick: () -> Unit) = Column(
+private fun LoggedSummary(item: LoggedExercise, last: List<WorkingSetView>, unit: WeightUnit, onClick: () -> Unit) = Column(
     Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = GUTTER, vertical = 12.dp),
 ) {
-    Text(item.name, Modifier.padding(bottom = 4.dp), style = MaterialTheme.typography.titleSmall)
+    Row(Modifier.padding(bottom = 4.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
+        Text(item.name, Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
+        Tally(item.sets.size, item.sets.size, Modifier.widthIn(max = 96.dp), description = count(item.sets.size, Noun.SET))
+    }
+    val working = item.sets.filter { it.type.records }
     val labels = setLabels(item.sets)
     item.sets.forEach { set ->
         Row(Modifier.padding(start = if (set.parentSetId != null) 16.dp else 0.dp, top = 2.dp, bottom = 2.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
             Text(labels[set.id].orEmpty(), Modifier.width(28.dp), style = Numerals.small, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Text(describeSet(set.values, item.tracking, unit), style = Numerals.body)
             val extra = listOfNotNull(set.type.label.takeIf { set.type != SetType.NORMAL && set.type != SetType.DROP }, set.rpe?.let { "RPE ${trimNumber(it, 1)}" }, set.note).joinToString(", ")
-            Text(extra, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(extra, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            val before = last.getOrNull(working.indexOfFirst { it.id == set.id })
+            if (before != null) Text(
+                setDelta(set.values, before.values, item.tracking, unit) ?: tr("same", "bez zmian"),
+                style = Numerals.small, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
     }
     item.entry.note?.let { Text(it, Modifier.padding(top = 4.dp), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }

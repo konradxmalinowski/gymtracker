@@ -3,6 +3,7 @@ package com.konradmalinowski.gymtracker
 import com.konradmalinowski.gymtracker.data.db.PlanDayRow
 import com.konradmalinowski.gymtracker.data.db.ProgressRow
 import com.konradmalinowski.gymtracker.data.db.SessionEntity
+import com.konradmalinowski.gymtracker.data.repo.improvements
 import com.konradmalinowski.gymtracker.data.repo.stalledExercises
 import com.konradmalinowski.gymtracker.data.repo.upcomingDay
 import com.konradmalinowski.gymtracker.data.settings.DeviceKeys
@@ -200,5 +201,24 @@ class ImprovementsTest {
     fun `polish plurals`() {
         AppLanguage.polish = true
         assertEquals(listOf("1 seria", "2 serie", "5 serii", "12 serii", "22 serie", "112 serii"), listOf(1, 2, 5, 12, 22, 112).map { count(it, Noun.SET) })
+    }
+
+    @Test
+    fun `an improvement beats everything logged before the period`() {
+        val from = monday.plusDays(14)
+        val rows = listOf(lift(0, 100.0), lift(7, 90.0), lift(14, 95.0), lift(21, 105.0), lift(0, 50.0, "y"), lift(14, 50.0, "y"))
+        val found = improvements(rows, from).single()
+        assertEquals("x", found.exerciseId)
+        assertEquals(100.0, found.before.weightKg)
+        assertEquals(105.0, found.now.weightKg)
+        assertEquals(monday.plusDays(21), found.date)
+        assertEquals("best is older than the period", 0, improvements(rows.take(3), from).size)
+    }
+
+    @Test
+    fun `an exercise new in the period is measured against its first workout`() {
+        val rows = listOf(lift(14, 40.0), lift(21, 45.0), lift(14, 60.0, "once"))
+        assertEquals(listOf("x" to 40.0), improvements(rows, monday.plusDays(10)).map { it.exerciseId to it.before.weightKg })
+        assertEquals("all time", listOf("x"), improvements(rows, null).map { it.exerciseId })
     }
 }

@@ -20,12 +20,12 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.FitnessCenter
 import androidx.compose.material.icons.filled.Insights
-import androidx.compose.material.icons.filled.TaskAlt
+import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Today
 import androidx.compose.material.icons.filled.ViewList
 import androidx.compose.material.icons.outlined.FitnessCenter
 import androidx.compose.material.icons.outlined.Insights
-import androidx.compose.material.icons.outlined.TaskAlt
+import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.Today
 import androidx.compose.material.icons.outlined.ViewList
 import androidx.compose.material3.Icon
@@ -44,6 +44,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -84,18 +85,21 @@ import com.konradmalinowski.gymtracker.ui.goals.ReminderFormScreen
 import com.konradmalinowski.gymtracker.ui.goals.RemindersScreen
 import com.konradmalinowski.gymtracker.ui.plans.PlanDayScreen
 import com.konradmalinowski.gymtracker.ui.plans.PlanScreen
-import com.konradmalinowski.gymtracker.ui.plans.PlansScreen
-import com.konradmalinowski.gymtracker.ui.profile.ProfileScreen
+import com.konradmalinowski.gymtracker.ui.profile.PersonalScreen
+import com.konradmalinowski.gymtracker.ui.profile.ProfileTab
 import com.konradmalinowski.gymtracker.ui.progress.CompareScreen
 import com.konradmalinowski.gymtracker.ui.progress.MetricScreen
 import com.konradmalinowski.gymtracker.ui.progress.PhotoScreen
 import com.konradmalinowski.gymtracker.ui.progress.PhotosScreen
 import com.konradmalinowski.gymtracker.ui.progress.ProgressScreen
 import com.konradmalinowski.gymtracker.ui.settings.BackupScreen
+import com.konradmalinowski.gymtracker.ui.settings.SettingsGroup
 import com.konradmalinowski.gymtracker.ui.settings.SettingsScreen
 import com.konradmalinowski.gymtracker.ui.settings.UpdateScreen
 import com.konradmalinowski.gymtracker.ui.theme.Numerals
 import com.konradmalinowski.gymtracker.ui.today.TodayScreen
+import com.konradmalinowski.gymtracker.ui.training.TrainingScreen
+import com.konradmalinowski.gymtracker.ui.workout.LocalConsoleHeight
 import com.konradmalinowski.gymtracker.ui.workout.SessionScreen
 import com.konradmalinowski.gymtracker.ui.workout.WorkoutScreen
 import com.konradmalinowski.gymtracker.ui.workout.rememberNow
@@ -106,10 +110,10 @@ private class TopLevel(val route: Any, private val en: String, private val pl: S
 
 private val TOP_LEVEL = listOf(
     TopLevel(TodayRoute, "Today", "Dzisiaj", Icons.Outlined.Today, Icons.Filled.Today),
-    TopLevel(PlansRoute, "Plans", "Plany", Icons.Outlined.ViewList, Icons.Filled.ViewList),
+    TopLevel(TrainingRoute, "Training", "Trening", Icons.Outlined.ViewList, Icons.Filled.ViewList),
     TopLevel(ExercisesRoute, "Exercises", "Ćwiczenia", Icons.Outlined.FitnessCenter, Icons.Filled.FitnessCenter),
-    TopLevel(GoalsRoute, "Goals", "Cele", Icons.Outlined.TaskAlt, Icons.Filled.TaskAlt),
     TopLevel(ProgressRoute, "Progress", "Postępy", Icons.Outlined.Insights, Icons.Filled.Insights),
+    TopLevel(ProfileRoute, "Profile", "Profil", Icons.Outlined.Person, Icons.Filled.Person),
 )
 
 @Composable
@@ -120,7 +124,7 @@ fun GymApp(vm: MainViewModel, active: SessionEntity?) {
     val suite = NavigationSuiteScaffoldDefaults.calculateFromAdaptiveInfo(currentWindowAdaptiveInfo())
     val snackbar = remember { SnackbarHostState() }
     val narrow = LocalConfiguration.current.screenWidthDp < 400
-    val inWorkout = entry?.destination?.hasRoute<WorkoutRoute>() == true
+    val console = remember { mutableIntStateOf(0) }
 
     LaunchedEffect(Unit) {
         vm.messenger.messages.collect { message ->
@@ -138,7 +142,7 @@ fun GymApp(vm: MainViewModel, active: SessionEntity?) {
                 if (active != null) open(active.id) else vm.startWorkout(wanted.removePrefix(START_DAY).takeIf { wanted != START_EMPTY }, open)
             }
             wanted == OPEN_WORKOUT -> active?.let { nav.navigate(WorkoutRoute(it.id)) { launchSingleTop = true } }
-            wanted == OPEN_GOALS -> nav.openTop(GoalsRoute)
+            wanted == OPEN_GOALS -> nav.navigate(GoalsRoute) { launchSingleTop = true }
         }
         vm.destination.value = null
     }
@@ -159,11 +163,12 @@ fun GymApp(vm: MainViewModel, active: SessionEntity?) {
         Box {
             val strip = active != null && current != null && current.route != TodayRoute
             Column {
-                Box(Modifier.weight(1f).then(if (strip) Modifier.consumeWindowInsets(WindowInsets.navigationBars.only(WindowInsetsSides.Bottom)) else Modifier)) { GymNavHost(nav) }
+                Box(Modifier.weight(1f).then(if (strip) Modifier.consumeWindowInsets(WindowInsets.navigationBars.only(WindowInsetsSides.Bottom)) else Modifier)) { CompositionLocalProvider(LocalConsoleHeight provides console) { GymNavHost(nav) } }
                 if (strip && active != null) ResumeStrip(active) { nav.navigate(WorkoutRoute(active.id)) { launchSingleTop = true } }
             }
-            // Clears the rest timer or resume strip instead of covering it.
-            SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().imePadding().padding(bottom = if (inWorkout || strip) 72.dp else 0.dp))
+            // Clears the workout controls or resume strip instead of covering them.
+            val covered = if (strip) 72.dp else with(LocalDensity.current) { console.intValue.toDp() }
+            SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().imePadding().padding(bottom = covered))
         }
     }
 }
@@ -204,9 +209,9 @@ private fun GymNavHost(nav: NavHostController) {
         popEnterTransition = { fadeIn(tween(180)) }, popExitTransition = { fadeOut(tween(120)) },
     ) {
         composable<TodayRoute> {
-            TodayScreen(hiltViewModel(), workout, { go(SessionRoute(it)) }, { nav.openTop(PlansRoute) }, { go(PlanDayRoute(it)) }, { nav.openTop(GoalsRoute) }, exercise, { go(ProfileRoute) }, { go(SettingsRoute) }, { go(UpdateRoute) })
+            TodayScreen(hiltViewModel(), workout, { go(SessionRoute(it)) }, { nav.openTop(TrainingRoute) }, { go(PlanDayRoute(it)) }, { go(GoalsRoute) }, exercise, { go(UpdateRoute) })
         }
-        composable<PlansRoute> { PlansScreen(hiltViewModel()) { nav.navigate(PlanRoute(it)) } }
+        composable<TrainingRoute> { TrainingScreen(hiltViewModel(), hiltViewModel(), { nav.navigate(PlanRoute(it)) }, { go(PlanDayRoute(it)) }, workout, session) }
         composable<PlanRoute> { PlanScreen(hiltViewModel(), back, { nav.navigate(PlanDayRoute(it)) }, { nav.navigate(PlanRoute(it)) }) }
         composable<PlanDayRoute> {
             val id = it.toRoute<PlanDayRoute>().dayId
@@ -230,12 +235,12 @@ private fun GymNavHost(nav: NavHostController) {
             SessionScreen(hiltViewModel(), route.justFinished, back, { nav.popBackStack<SessionRoute>(inclusive = true) }, { go(PickerRoute(sessionId = route.sessionId)) }, workout, { nav.navigate(PlanDayRoute(it)) }, exercise)
         }
 
-        composable<GoalsRoute> { GoalsScreen(hiltViewModel(), { go(GoalFormRoute(it)) }, { go(RemindersRoute) }) }
+        composable<GoalsRoute> { GoalsScreen(hiltViewModel(), back, { go(GoalFormRoute(it)) }, { go(RemindersRoute) }) }
         composable<GoalFormRoute> { GoalFormScreen(hiltViewModel(), back) }
         composable<RemindersRoute> { RemindersScreen(hiltViewModel(), back) { go(ReminderFormRoute(it)) } }
         composable<ReminderFormRoute> { ReminderFormScreen(hiltViewModel(), back) }
 
-        composable<ProgressRoute> { ProgressScreen(hiltViewModel(), session, exercise, { go(MetricRoute(it)) }, { go(PhotosRoute) }) }
+        composable<ProgressRoute> { ProgressScreen(hiltViewModel(), exercise, { go(MetricRoute(it)) }, { go(PhotosRoute) }, { go(GoalsRoute) }) }
         composable<MetricRoute> { MetricScreen(hiltViewModel(), back) }
         composable<PhotosRoute> { PhotosScreen(hiltViewModel(), back, { go(PhotoRoute(it)) }, { a, b -> go(ComparePhotosRoute(a, b)) }) }
         composable<PhotoRoute> { PhotoScreen(hiltViewModel(), it.toRoute<PhotoRoute>().photoId, back) }
@@ -244,8 +249,9 @@ private fun GymNavHost(nav: NavHostController) {
             CompareScreen(hiltViewModel(), route.firstId, route.secondId, back)
         }
 
-        composable<ProfileRoute> { ProfileScreen(hiltViewModel(), back) { go(BackupRoute) } }
-        composable<SettingsRoute> { SettingsScreen(hiltViewModel(), back, { go(BackupRoute) }) { go(UpdateRoute) } }
+        composable<ProfileRoute> { ProfileTab(hiltViewModel(), hiltViewModel(), { go(PersonalRoute) }, { go(SettingsRoute(it.name)) }, { go(GoalsRoute) }, { go(BackupRoute) }, { go(UpdateRoute) }) }
+        composable<PersonalRoute> { PersonalScreen(hiltViewModel(), back) }
+        composable<SettingsRoute> { SettingsScreen(SettingsGroup.valueOf(it.toRoute<SettingsRoute>().group), hiltViewModel(), back) }
         composable<BackupRoute> { BackupScreen(hiltViewModel(), back) }
         composable<UpdateRoute> { UpdateScreen(hiltViewModel(), back) }
     }

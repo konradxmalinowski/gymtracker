@@ -173,7 +173,7 @@ fun BackupScreen(vm: BackupViewModel, onBack: () -> Unit) {
         LaunchedEffect(ui.preview != null, ui.error) { if (ui.preview != null || ui.error != null) scroll.animateScrollTo(importTop) }
         Column(Modifier.verticalScroll(scroll).padding(padding.plusBottom())) {
             if (ui.busy) LinearProgressIndicator(Modifier.fillMaxWidth().semantics { contentDescription = tr("Working", "Trwa przetwarzanie") })
-            Section(tr("Weekly backup", "Cotygodniowa kopia"))
+            Section(tr("Weekly backup", "Cotygodniowa kopia"), divided = false)
             SwitchEntry(
                 tr("Save a full copy every week", "Zapisuj pełną kopię co tydzień"), settings.backupFolder != null,
                 tr("In a folder you choose, photos included. The eight newest copies are kept.", "W wybranym folderze, razem ze zdjęciami. Zostaje osiem najnowszych kopii."), enabled = !ui.busy,

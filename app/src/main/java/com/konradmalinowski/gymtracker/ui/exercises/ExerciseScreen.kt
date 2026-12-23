@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Star
@@ -185,12 +186,12 @@ fun ExerciseScreen(vm: ExerciseViewModel, onBack: () -> Unit, onEdit: (String) -
             }
             if (ui.history.isNotEmpty()) {
                 item(key = "history-title") { Section(tr("History", "Historia")) }
-                items(if (allHistory) ui.history else ui.history.take(5), key = { "history-${it.second.first().sessionId}" }) { (date, sets) ->
+                itemsIndexed(if (allHistory) ui.history else ui.history.take(5), key = { _, it -> "history-${it.second.first().sessionId}" }) { index, (date, sets) ->
+                    if (index > 0) Rule(GUTTER)
                     Entry(
                         date.relative(), supporting = sets.joinToString(",  ") { describeSet(it.values, ui.tracking, unit) },
                         onClick = { openSession(sets.first().sessionId) },
                     )
-                    Rule(GUTTER)
                 }
                 if (!allHistory && ui.history.size > 5) item(key = "more") { TextButton({ allHistory = true }, Modifier.padding(horizontal = 4.dp)) { Text(tr("Show all ${ui.history.size} workouts", "Pokaż całą historię (${ui.history.size})")) } }
             }

@@ -44,7 +44,7 @@ Flow: DAO `Flow` -> repository -> ViewModel `StateFlow` -> composable. ViewModel
 
 ## UI
 
-- Direction: a logbook on a squat rack. Tabular condensed numerals, hairline rules, flat surfaces, small radii. Teal is the accent, green means completed, amber means a record. Do not use those colours for anything else.
+- `docs/design.md` holds the direction and the role of each screen. In short: a logbook on a squat rack, sets counted with tally marks (`Tally`), one focal point per screen on a `Panel`. Tabular condensed numerals, hairline rules, flat surfaces, small radii. Teal is the accent, green means completed, amber means a record. Do not use those colours for anything else.
 - Colours, type and shapes come from `ui/theme/Theme.kt`, never from literals in a screen. The splash screen and the widget are drawn outside Compose and use `res/values/colors.xml`; keep it equal to the theme.
 - Touch targets are at least 48dp and text meets WCAG AA in both themes. Check 360dp width at 150% font size.
 - Strings are inline and bilingual: `tr("English", "Polski")`. Count nouns with `count(n, Noun.X)`, because Polish has three plural forms. Polish texts avoid gendered forms. Only the widget and shortcuts use `res/values` and `values-pl`. No em or en dashes.

@@ -101,7 +101,7 @@ private enum class Span(private val en: String, private val pl: String) { DAY("D
 }
 
 @Composable
-fun GoalsScreen(vm: GoalsViewModel, openGoal: (String?) -> Unit, openReminders: () -> Unit) {
+fun GoalsScreen(vm: GoalsViewModel, onBack: () -> Unit, openGoal: (String?) -> Unit, openReminders: () -> Unit) {
     val state by vm.ui.collectAsStateWithLifecycle()
     val date by vm.date.collectAsStateWithLifecycle()
     val today = LocalDate.now()
@@ -111,7 +111,7 @@ fun GoalsScreen(vm: GoalsViewModel, openGoal: (String?) -> Unit, openReminders: 
     var deleting by remember { mutableStateOf<GoalEntity?>(null) }
     val ui = state
 
-    Page(tr("Goals", "Cele"), actions = {
+    Page(tr("Goals", "Cele"), onBack, actions = {
         IconButton(openReminders) { Icon(Icons.Outlined.NotificationsNone, tr("Reminders", "Przypomnienia")) }
         IconButton({ openGoal(null) }) { Icon(Icons.Outlined.Add, tr("New goal", "Nowy cel")) }
         if ((ui?.goals?.size ?: 0) > 1) OverflowMenu(listOf(MenuAction(tr("Reorder goals", "Zmień kolejność celów")) { reordering = true }))

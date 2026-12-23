@@ -5,23 +5,17 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material.icons.Icons
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material.icons.outlined.Add
-import androidx.compose.material.icons.outlined.Share
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.PrimaryScrollableTabRow
-import androidx.compose.material3.PrimaryTabRow
-import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -36,16 +30,18 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
-import com.konradmalinowski.gymtracker.data.db.SessionRow
+import com.konradmalinowski.gymtracker.data.db.RecordRow
+import com.konradmalinowski.gymtracker.data.db.SessionTotal
 import com.konradmalinowski.gymtracker.data.repo.StatsRange
 import com.konradmalinowski.gymtracker.data.repo.bucketSessions
 import com.konradmalinowski.gymtracker.data.repo.type
+import com.konradmalinowski.gymtracker.domain.BODY_PARTS
 import com.konradmalinowski.gymtracker.domain.DEFAULT_MUSCLE_TARGET
 import com.konradmalinowski.gymtracker.domain.LengthUnit
 import com.konradmalinowski.gymtracker.domain.MUSCLES
@@ -56,41 +52,39 @@ import com.konradmalinowski.gymtracker.domain.RecordType
 import com.konradmalinowski.gymtracker.domain.WeightUnit
 import com.konradmalinowski.gymtracker.domain.bodyPartLabel
 import com.konradmalinowski.gymtracker.domain.count
-import com.konradmalinowski.gymtracker.domain.formatDuration
+import com.konradmalinowski.gymtracker.domain.describeSet
 import com.konradmalinowski.gymtracker.domain.groupedNumber
 import com.konradmalinowski.gymtracker.domain.heatLevels
-import com.konradmalinowski.gymtracker.domain.long
-import com.konradmalinowski.gymtracker.domain.monthAndYear
+import com.konradmalinowski.gymtracker.domain.percentChange
 import com.konradmalinowski.gymtracker.domain.relative
-import com.konradmalinowski.gymtracker.domain.sentenceCase
+import com.konradmalinowski.gymtracker.domain.setDelta
 import com.konradmalinowski.gymtracker.domain.short
+import com.konradmalinowski.gymtracker.domain.signedPercent
 import com.konradmalinowski.gymtracker.domain.toLocalDate
 import com.konradmalinowski.gymtracker.domain.tr
 import com.konradmalinowski.gymtracker.domain.trimNumber
 import com.konradmalinowski.gymtracker.ui.components.BarChart
 import com.konradmalinowski.gymtracker.ui.components.ChartBar
-import com.konradmalinowski.gymtracker.ui.components.DateBar
-import com.konradmalinowski.gymtracker.ui.components.DateDialog
+import com.konradmalinowski.gymtracker.ui.components.Chips
 import com.konradmalinowski.gymtracker.ui.components.Empty
 import com.konradmalinowski.gymtracker.ui.components.Entry
+import com.konradmalinowski.gymtracker.ui.components.ExerciseThumb
 import com.konradmalinowski.gymtracker.ui.components.Figure
 import com.konradmalinowski.gymtracker.ui.components.GUTTER
 import com.konradmalinowski.gymtracker.ui.components.Hint
 import com.konradmalinowski.gymtracker.ui.components.Legend
 import com.konradmalinowski.gymtracker.ui.components.Loading
-import com.konradmalinowski.gymtracker.ui.components.MonthGrid
 import com.konradmalinowski.gymtracker.ui.components.Page
-import com.konradmalinowski.gymtracker.ui.components.RecordEntry
+import com.konradmalinowski.gymtracker.ui.components.Panel
 import com.konradmalinowski.gymtracker.ui.components.Rule
 import com.konradmalinowski.gymtracker.ui.components.Section
 import com.konradmalinowski.gymtracker.ui.components.Segments
-import com.konradmalinowski.gymtracker.ui.components.SessionEntry
-import com.konradmalinowski.gymtracker.ui.components.ShareImageSheet
 import com.konradmalinowski.gymtracker.ui.components.ShareRow
 import com.konradmalinowski.gymtracker.ui.components.Sheet
 import com.konradmalinowski.gymtracker.ui.components.StepperEntry
+import com.konradmalinowski.gymtracker.ui.components.Tally
 import com.konradmalinowski.gymtracker.ui.components.YearHeatmap
-import com.konradmalinowski.gymtracker.ui.components.shareFile
+import com.konradmalinowski.gymtracker.ui.components.formatRecord
 import com.konradmalinowski.gymtracker.ui.components.title
 import com.konradmalinowski.gymtracker.ui.components.type
 import com.konradmalinowski.gymtracker.ui.theme.LocalSettings
@@ -100,36 +94,29 @@ import java.time.LocalDate
 import kotlin.math.roundToInt
 import kotlinx.coroutines.flow.map
 
-private val TABS get() = listOf(tr("Training", "Trening"), tr("History", "Historia"), tr("Records", "Rekordy"), tr("Body", "Ciało"))
+private val TABS get() = listOf(tr("Overview", "Przegląd"), tr("Records", "Rekordy"), tr("Body", "Ciało"))
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ProgressScreen(vm: ProgressViewModel, openSession: (String) -> Unit, openExercise: (String) -> Unit, openMetric: (String) -> Unit, openPhotos: () -> Unit) {
+fun ProgressScreen(vm: ProgressViewModel, openExercise: (String) -> Unit, openMetric: (String) -> Unit, openPhotos: () -> Unit, openGoals: () -> Unit) {
     var tab by rememberSaveable { mutableIntStateOf(0) }
-    var logging by rememberSaveable { mutableStateOf(false) }
     val holder = rememberSaveableStateHolder()
     LifecycleResumeEffect(Unit) {
         vm.refreshDate()
         onPauseOrDispose {}
     }
-    Page(tr("Progress", "Postępy"), actions = { if (tab == 1) IconButton({ logging = true }) { Icon(Icons.Outlined.Add, tr("Log a past workout", "Zapisz dawny trening")) } }) { padding ->
+    Page(tr("Progress", "Postępy")) { padding ->
         Column(Modifier.padding(top = padding.calculateTopPadding())) {
-            val tabs = @Composable {
-                TABS.forEachIndexed { i, name -> Tab(tab == i, { tab = i }, text = { Text(name, maxLines = 1) }, unselectedContentColor = MaterialTheme.colorScheme.onSurfaceVariant) }
-            }
-            if (LocalDensity.current.fontScale > 1.2f) PrimaryScrollableTabRow(tab, edgePadding = 0.dp, tabs = tabs) else PrimaryTabRow(tab, tabs = tabs)
+            Segments(TABS.indices.toList(), tab, { TABS[it] }, Modifier.padding(horizontal = GUTTER, vertical = 8.dp)) { tab = it }
             val inner = PaddingValues(bottom = padding.calculateBottomPadding() + 24.dp)
             holder.SaveableStateProvider(tab) {
                 when (tab) {
-                    0 -> TrainingTab(vm, inner, openExercise)
-                    1 -> HistoryTab(vm, inner, openSession)
-                    2 -> RecordsTab(vm, inner, openExercise)
-                    else -> BodyTab(vm, inner, openMetric, openPhotos)
+                    0 -> OverviewTab(vm, inner, openExercise)
+                    1 -> RecordsTab(vm, inner, openExercise)
+                    else -> BodyTab(vm, inner, openMetric, openPhotos, openGoals)
                 }
             }
         }
     }
-    if (logging) DateDialog(LocalDate.now().minusDays(1), { logging = false }) { vm.logPast(it, openSession) }
 }
 
 private enum class Measure(private val en: String, private val pl: String) { VOLUME("Volume", "Objętość"), WORKOUTS("Workouts", "Treningi"), DURATION("Duration", "Czas trwania");
@@ -137,8 +124,11 @@ private enum class Measure(private val en: String, private val pl: String) { VOL
     val label get() = tr(en, pl)
 }
 
+private const val SHOWN = 5
+private val BODY_ORDER = MUSCLES.sortedBy { BODY_PARTS.keys.indexOf(it.bodyPart) }
+
 @Composable
-private fun TrainingTab(vm: ProgressViewModel, padding: PaddingValues, openExercise: (String) -> Unit) {
+private fun OverviewTab(vm: ProgressViewModel, padding: PaddingValues, openExercise: (String) -> Unit) {
     val state by vm.training.collectAsStateWithLifecycle()
     val ui = state ?: return Loading()
     val unit = LocalSettings.current.weightUnit
@@ -146,55 +136,46 @@ private fun TrainingTab(vm: ProgressViewModel, padding: PaddingValues, openExerc
     var editingTargets by rememberSaveable { mutableStateOf(false) }
     val targets = LocalSettings.current.muscleTargets
     LazyColumn(contentPadding = padding) {
-        item(key = "range") { Segments(StatsRange.entries, ui.range, { it.label }, Modifier.padding(horizontal = GUTTER, vertical = 12.dp)) { vm.range.value = it } }
+        item(key = "range") { Chips(StatsRange.entries, { it == ui.range }, { it.label }, Modifier.padding(horizontal = GUTTER)) { vm.range.value = it } }
         if (ui.sessions.isEmpty()) {
-            item(key = "empty") { Empty(tr("No workouts in this period", "Brak treningów w tym okresie"), tr("Finish a workout and your volume, muscle split and streak show up here.", "Zakończ trening, a zobaczysz tu objętość, podział na partie i serię dni.")) }
+            item(key = "empty") { Empty(tr("No workouts in this period", "Brak treningów w tym okresie"), tr("Finish a workout and your progress, volume and muscle split show up here.", "Zakończ trening, a zobaczysz tu postępy, objętość i podział na partie.")) }
         } else {
-            item(key = "figures") {
-                FlowRow(Modifier.padding(horizontal = GUTTER, vertical = 8.dp), Arrangement.spacedBy(32.dp), Arrangement.spacedBy(12.dp)) {
-                    Figure("${ui.sessions.size}", if (ui.sessions.size == 1) tr("workout", "trening") else tr("workouts", "treningi"))
-                    Figure(groupedNumber(unit.fromKg(ui.sessions.sumOf { it.volumeKg ?: 0.0 }).toLong()), tr("${unit.label} lifted", "${unit.label} podniesione"))
-                    Figure(groupedNumber(ui.sessions.sumOf { it.sets ?: 0 }.toLong()), tr("sets", "serie"))
-                }
-            }
-            item(key = "chart") {
-                val bars = remember(ui.sessions, ui.range, ui.today, measure) {
-                    bucketSessions(ui.sessions, ui.range, ui.today).map {
-                        ChartBar(it.label, when (measure) {
-                            Measure.VOLUME -> it.volumeKg
-                            Measure.WORKOUTS -> it.sessions.size.toDouble()
-                            Measure.DURATION -> it.averageMinutes
-                        })
-                    }
-                }
-                Section(if (measure == Measure.DURATION) tr("Average workout length", "Średni czas treningu") else tr("Over time", "W czasie"))
-                BarChart(bars, {
-                    when (measure) {
-                        Measure.VOLUME -> unit.volume(it)
-                        Measure.WORKOUTS -> count(it.toInt(), Noun.WORKOUT)
-                        Measure.DURATION -> "${it.roundToInt()} min"
-                    }
-                }, tr("${measure.label} over time", "${measure.label} w czasie"))
-                Segments(Measure.entries, measure, { it.label }, Modifier.padding(horizontal = GUTTER, vertical = 12.dp)) { measure = it }
+            item(key = "figures") { PeriodFigures(ui, unit) }
+            item(key = "improved-title") { Section(tr("What improved", "Co się poprawiło")) }
+            if (ui.improved.isEmpty()) item(key = "improved-none") { Hint(tr("No best set beaten in this period yet.", "W tym okresie żaden najlepszy wynik nie został jeszcze pobity.")) }
+            itemsIndexed(ui.improved.take(SHOWN), key = { _, it -> "improved-${it.exerciseId}" }) { index, row ->
+                if (index > 0) Rule(GUTTER)
+                Entry(
+                    row.name, supporting = tr("was ${describeSet(row.before, row.tracking, unit)}", "było ${describeSet(row.before, row.tracking, unit)}"), onClick = { openExercise(row.exerciseId) },
+                    trailing = {
+                        Column(horizontalAlignment = Alignment.End) {
+                            Text(describeSet(row.now, row.tracking, unit), style = Numerals.medium)
+                            setDelta(row.now, row.before, row.tracking, unit)?.let { Text(it, style = Numerals.small, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                        }
+                    },
+                )
             }
         }
         item(key = "muscles-title") {
             Section(tr("Sets per muscle this week", "Serie na mięsień w tym tygodniu")) { TextButton({ editingTargets = true }) { Text(tr("Targets", "Cele")) } }
         }
-        val muscles = MUSCLES.map { Triple(it, ui.muscles[it.slug] ?: 0.0, targets[it.slug] ?: DEFAULT_MUSCLE_TARGET) }.filter { it.third > 0 }
-        items(muscles.filter { it.second > 0 }.sortedByDescending { it.second / it.third }, key = { "muscle-${it.first.slug}" }) { (muscle, sets, target) ->
-            ShareRow(muscle.label, "${trimNumber(sets, 1)} / $target", (sets / target).toFloat())
-        }
+        val muscles = BODY_ORDER.map { Triple(it, ui.muscles[it.slug] ?: 0.0, targets[it.slug] ?: DEFAULT_MUSCLE_TARGET) }.filter { it.third > 0 }
+        items(muscles.filter { it.second > 0 }, key = { "muscle-${it.first.slug}" }) { (muscle, sets, target) -> MuscleRow(muscle.label, sets, target) }
         item(key = "muscles-rest") {
             val rest = muscles.filter { it.second == 0.0 }
             if (rest.isNotEmpty()) Hint(tr("Not trained yet: ${rest.joinToString(", ") { it.first.label.lowercase() }}.", "Jeszcze bez serii: ${rest.joinToString(", ") { it.first.label.lowercase() }}."))
         }
         if (ui.stalled.isNotEmpty()) {
             item(key = "stalled-title") { Section(tr("Standing still", "Bez postępu")) }
-            items(ui.stalled, key = { "stalled-${it.exerciseId}" }) { row ->
+            itemsIndexed(ui.stalled.take(SHOWN), key = { _, it -> "stalled-${it.exerciseId}" }) { index, row ->
+                if (index > 0) Rule(GUTTER)
                 Entry(row.name, supporting = tr("${count(row.sessions, Noun.WORKOUT)} without beating ${row.since.short()}", "Najlepszy wynik: ${row.since.short()}, potem ${count(row.sessions, Noun.WORKOUT)} bez poprawy"), onClick = { openExercise(row.exerciseId) })
-                Rule(GUTTER)
             }
+        }
+        if (ui.sessions.isNotEmpty()) item(key = "chart") {
+            Section(tr("Over time", "W czasie"))
+            Segments(Measure.entries, measure, { it.label }, Modifier.padding(horizontal = GUTTER, vertical = 8.dp)) { measure = it }
+            PeriodChart(ui, measure, unit)
         }
         if (ui.parts.isNotEmpty()) {
             item(key = "parts-title") { Section(tr("Sets by body part", "Serie na partie ciała")) }
@@ -227,72 +208,57 @@ private fun TrainingTab(vm: ProgressViewModel, padding: PaddingValues, openExerc
 }
 
 @Composable
-private fun HistoryTab(vm: ProgressViewModel, padding: PaddingValues, openSession: (String) -> Unit) {
-    val rows = vm.history.collectAsStateWithLifecycle().value ?: return Loading()
-    val today = LocalDate.now()
-    var month by rememberSaveable { mutableStateOf(today.withDayOfMonth(1)) }
-    var day by rememberSaveable { mutableStateOf<LocalDate?>(null) }
-    val byDate = remember(rows) { rows.groupBy { LocalDate.parse(it.session.localDate) } }
-    val trained = MaterialTheme.colorScheme.tertiaryContainer
-    var sharing by rememberSaveable { mutableStateOf<LocalDate?>(null) }
-    LazyColumn(contentPadding = padding) {
-        item(key = "calendar") {
-            DateBar(month.monthAndYear(), { month = month.minusMonths(1); day = null }, { month = month.plusMonths(1); day = null }, month.plusMonths(1) <= today)
-            MonthGrid(
-                month, today, day,
-                { tr("${it.long()}, ${byDate[it]?.let { rows -> count(rows.size, Noun.WORKOUT) } ?: "no workout"}", "${it.long()}, ${byDate[it]?.let { rows -> count(rows.size, Noun.WORKOUT) } ?: "brak treningu"}") },
-                { if (it in byDate) trained else null },
-            ) { day = if (day == it) null else it }
-        }
-        val chosen = day
-        if (chosen != null) {
-            item(key = "day") { Section(chosen.long()) { TextButton({ day = null }) { Text(tr("Show all", "Pokaż wszystkie")) } } }
-            val found = byDate[chosen].orEmpty()
-            items(found, key = { it.session.id }) { row -> SessionEntry(row, today) { openSession(row.session.id) } }
-            if (found.isEmpty()) {
-                item(key = "none") {
-                    Empty(tr("No workout on this day", "Brak treningu w tym dniu"), tr("Forgot to log it? Add it now, records are worked out again in the right order.", "Nie został zapisany? Dodaj go teraz, rekordy przeliczą się w dobrej kolejności.")) {
-                        OutlinedButton({ vm.logPast(chosen, openSession) }, shape = MaterialTheme.shapes.small) { Text(tr("Log a workout", "Zapisz trening")) }
-                    }
-                }
-            }
-        } else if (rows.isEmpty()) {
-            item(key = "empty") { Empty(tr("No workouts yet", "Nie masz jeszcze treningów"), tr("Finished workouts are listed here. Tap a day to log one you did earlier.", "Tu znajdziesz zakończone treningi. Dotknij dnia, aby zapisać dawniejszy.")) }
-        } else {
-            byDate.entries.groupBy { it.key.withDayOfMonth(1) }.forEach { (start, days) ->
-                val sessions = days.flatMap { it.value }
-                item(key = "month-$start") { Section("${start.monthAndYear()}, ${count(sessions.size, Noun.WORKOUT)}") { IconButton({ sharing = start }) { Icon(Icons.Outlined.Share, tr("Summary of ${start.monthAndYear()}", "Podsumowanie: ${start.monthAndYear()}")) } } }
-                items(sessions, key = { it.session.id }, contentType = { "session" }) { row ->
-                    SessionEntry(row, today) { openSession(row.session.id) }
-                    Rule(GUTTER)
-                }
-            }
-        }
+private fun PeriodFigures(ui: TrainingUi, unit: WeightUnit) = Column {
+    fun change(value: (List<SessionTotal>) -> Double) = ui.before?.let { percentChange(value(ui.sessions), value(it)) }?.let(::signedPercent)
+    val volume = { rows: List<SessionTotal> -> rows.sumOf { it.volumeKg ?: 0.0 } }
+    val sets = { rows: List<SessionTotal> -> rows.sumOf { it.sets ?: 0 } }
+    FlowRow(Modifier.padding(start = GUTTER, end = GUTTER, top = 16.dp), Arrangement.spacedBy(32.dp), Arrangement.spacedBy(12.dp)) {
+        Figure("${ui.sessions.size}", if (ui.sessions.size == 1) tr("workout", "trening") else tr("workouts", "treningi"), context = change { it.size.toDouble() })
+        Figure(groupedNumber(unit.fromKg(volume(ui.sessions)).toLong()), tr("${unit.label} lifted", "${unit.label} podniesione"), context = change(volume))
+        Figure(groupedNumber(sets(ui.sessions).toLong()), tr("sets", "serie"), context = change { sets(it).toDouble() })
     }
-    sharing?.let { month -> MonthSheet(vm, month, byDate.filterKeys { it.withDayOfMonth(1) == month }) { sharing = null } }
+    when {
+        ui.before != null -> Hint(tr("Compared with the ${ui.range.days} days before.", "W porównaniu z poprzednimi ${ui.range.days} dniami."))
+        ui.range.days != null -> Hint(tr("A comparison appears once the log also covers the ${ui.range.days} days before.", "Porównanie pojawi się, gdy dziennik obejmie też poprzednie ${ui.range.days} dni."))
+    }
 }
 
 @Composable
-private fun MonthSheet(vm: ProgressViewModel, month: LocalDate, days: Map<LocalDate, List<SessionRow>>, onDismiss: () -> Unit) {
-    val unit = LocalSettings.current.weightUnit
-    val context = LocalContext.current
-    val sessions = days.values.flatten().map { it.session }
-    val records = days.values.flatten().sumOf { it.recordCount }
-    val trained = MaterialTheme.colorScheme.tertiaryContainer
-    ShareImageSheet(tr("Month summary", "Podsumowanie miesiąca"), onDismiss, { bitmap ->
-        vm.share(bitmap) { context.shareFile(it, "image/png") }
-        onDismiss()
-    }) {
-        Text(month.monthAndYear().sentenceCase(), style = MaterialTheme.typography.headlineMedium)
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(28.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Figure("${sessions.size}", if (sessions.size == 1) tr("workout", "trening") else tr("workouts", "treningi"))
-            Figure(unit.volume(sessions.sumOf { it.totalVolumeKg ?: 0.0 }), tr("Volume", "Objętość"))
-            sessions.sumOf { it.durationSeconds ?: 0 }.takeIf { it > 0 }?.let { Figure(formatDuration(it), tr("Time in the gym", "Czas na treningu")) }
-        }
-        MonthGrid(month, LocalDate.now(), null, { it.long() }, { if (it in days) trained else null }) {}
-        if (records > 0) Text(if (records == 1) tr("1 new record", "1 nowy rekord") else tr("$records new records", "Nowe rekordy: $records"), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.gym.record)
-    }
+private fun MuscleRow(label: String, sets: Double, target: Int) = Row(
+    Modifier.fillMaxWidth().padding(horizontal = GUTTER, vertical = 8.dp).semantics(mergeDescendants = true) {},
+    Arrangement.spacedBy(12.dp), Alignment.CenterVertically,
+) {
+    Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
+    Tally(sets.toInt(), target, Modifier.widthIn(max = 128.dp), description = "")
+    Text("${trimNumber(sets, 1)} / $target", Modifier.widthIn(min = 56.dp), style = Numerals.body, textAlign = TextAlign.End)
 }
+
+@Composable
+private fun PeriodChart(ui: TrainingUi, measure: Measure, unit: WeightUnit) {
+    val bars = remember(ui.sessions, ui.range, ui.today, measure, unit) {
+        bucketSessions(ui.sessions, ui.range, ui.today).map {
+            ChartBar(it.label, when (measure) {
+                Measure.VOLUME -> unit.fromKg(it.volumeKg)
+                Measure.WORKOUTS -> it.sessions.size.toDouble()
+                Measure.DURATION -> it.averageMinutes
+            })
+        }
+    }
+    // The running week is not over, so it would pull the average down.
+    val average = remember(bars) { bars.dropLast(1).map { it.value }.filter { measure != Measure.DURATION || it > 0 }.takeIf { it.size > 1 }?.average() }
+    BarChart(
+        bars, {
+            when (measure) {
+                Measure.VOLUME -> "${groupedNumber(it.toLong())} ${unit.label}"
+                Measure.WORKOUTS -> count(it.toInt(), Noun.WORKOUT)
+                Measure.DURATION -> "${it.roundToInt()} min"
+            }
+        }, tr("${measure.label} over time", "${measure.label} w czasie"),
+        whole = measure != Measure.VOLUME, average = average, axis = { if (measure == Measure.VOLUME) groupedNumber(it.toLong()) else trimNumber(it, if (measure == Measure.WORKOUTS) 1 else 0) },
+    )
+}
+
+private const val PER_EXERCISE = 3
 
 @Composable
 private fun RecordsTab(vm: ProgressViewModel, padding: PaddingValues, openExercise: (String) -> Unit) {
@@ -300,29 +266,66 @@ private fun RecordsTab(vm: ProgressViewModel, padding: PaddingValues, openExerci
     var type by rememberSaveable { mutableStateOf<RecordType?>(null) }
     if (rows.isEmpty()) return Empty(tr("No records yet", "Nie masz jeszcze rekordów"), tr("The first time you log an exercise sets the mark. Beat it and it appears here.", "Pierwszy zapis ćwiczenia ustala punkt odniesienia. Pobij go, a pojawi się tutaj."))
     val present = remember(rows) { rows.mapTo(sortedSetOf()) { it.record.type }.toList() }
-    val shown = remember(rows, type) { rows.filter { type == null || it.record.type == type } }
+    val groups = remember(rows, type) { rows.filter { type == null || it.record.type == type }.groupBy { it.record.exerciseId }.values.toList() }
+    val latest = remember(rows) { rows.firstOrNull { it.record.previousValue != null } }
     LazyColumn(contentPadding = padding) {
-        item(key = "types") {
-            LazyRow(contentPadding = PaddingValues(horizontal = GUTTER, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                items(present) { FilterChip(type == it, { type = if (type == it) null else it }, { Text(it.label) }) }
+        if (latest != null) item(key = "latest") { LatestRecord(latest) { openExercise(latest.record.exerciseId) } }
+        item(key = "types") { Chips(present, { type == it }, { it.label }, Modifier.padding(horizontal = GUTTER, vertical = 8.dp)) { type = if (type == it) null else it } }
+        groups.forEachIndexed { index, records ->
+            val first = records.first()
+            item(key = first.record.exerciseId, contentType = "exercise") {
+                if (index > 0) Rule()
+                ExerciseRecords(first, records) { openExercise(first.record.exerciseId) }
             }
-        }
-        items(shown, key = { it.record.id }, contentType = { "record" }) { row ->
-            RecordEntry(row.exerciseName, "${row.record.title()}, ${row.record.achievedAt.toLocalDate().relative().lowercase()}", row.record) { openExercise(row.record.exerciseId) }
-            Rule(GUTTER)
         }
     }
 }
 
 @Composable
-private fun BodyTab(vm: ProgressViewModel, padding: PaddingValues, openMetric: (String) -> Unit, openPhotos: () -> Unit) {
+private fun LatestRecord(row: RecordRow, onClick: () -> Unit) {
+    val unit = LocalSettings.current.weightUnit
+    val record = row.record
+    Panel(Modifier.padding(vertical = 8.dp)) {
+        Column(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = GUTTER, vertical = 4.dp)) {
+            Text(tr("Latest record, ${record.achievedAt.toLocalDate().relative().lowercase()}", "Ostatni rekord, ${record.achievedAt.toLocalDate().relative().lowercase()}"), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(formatRecord(record.type, record.value, unit), Modifier.padding(top = 4.dp), style = Numerals.large, color = MaterialTheme.gym.record)
+            Text(row.exerciseName, style = MaterialTheme.typography.titleMedium)
+            Text("${record.title()}, ${tr("was", "było")} ${formatRecord(record.type, record.previousValue ?: 0.0, unit)}", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+}
+
+@Composable
+private fun ExerciseRecords(head: RecordRow, records: List<RecordRow>, onClick: () -> Unit) {
+    val unit = LocalSettings.current.weightUnit
+    Row(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = GUTTER, vertical = 12.dp), Arrangement.spacedBy(12.dp)) {
+        ExerciseThumb(head.images, head.exerciseName)
+        Column(Modifier.weight(1f), Arrangement.spacedBy(4.dp)) {
+            Text(head.exerciseName, style = MaterialTheme.typography.titleSmall)
+            records.take(PER_EXERCISE).forEach { (record) ->
+                Row(Modifier.semantics(mergeDescendants = true) {}, Arrangement.spacedBy(12.dp)) {
+                    Column(Modifier.weight(1f)) {
+                        Text(record.title(), style = MaterialTheme.typography.bodyMedium)
+                        val was = record.previousValue?.let { tr("was ${formatRecord(record.type, it, unit)}", "było ${formatRecord(record.type, it, unit)}") }
+                        Text(listOfNotNull(record.achievedAt.toLocalDate().relative(), was).joinToString(", "), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    Text(formatRecord(record.type, record.value, unit), style = Numerals.medium, color = MaterialTheme.gym.record)
+                }
+            }
+            if (records.size > PER_EXERCISE) Text(tr("${records.size - PER_EXERCISE} more", "Jeszcze ${records.size - PER_EXERCISE}"), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+        }
+    }
+}
+
+@Composable
+private fun BodyTab(vm: ProgressViewModel, padding: PaddingValues, openMetric: (String) -> Unit, openPhotos: () -> Unit, openGoals: () -> Unit) {
     val rows = vm.metrics.collectAsStateWithLifecycle().value ?: return Loading()
     val photos = vm.photos.collectAsStateWithLifecycle().value ?: return Loading()
     val settings = LocalSettings.current
     val latest = remember(rows) { rows.groupBy { it.metric } }
     LazyColumn(contentPadding = padding) {
         item(key = "photos") {
-            Section(tr("Progress photos", "Zdjęcia postępów")) { TextButton(openPhotos) { Text(if (photos.isEmpty()) tr("Add photos", "Dodaj zdjęcia") else tr("All ${photos.size}", "Wszystkie (${photos.size})")) } }
+            Section(tr("Progress photos", "Zdjęcia postępów"), divided = false) { TextButton(openPhotos) { Text(if (photos.isEmpty()) tr("Add photos", "Dodaj zdjęcia") else tr("All ${photos.size}", "Wszystkie (${photos.size})")) } }
             if (photos.isEmpty()) Hint(tr("Kept in the app only, they do not show up in your gallery.", "Są tylko w aplikacji, nie pojawiają się w galerii."))
             else LazyRow(contentPadding = PaddingValues(horizontal = GUTTER), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 items(photos.take(8), key = { it.id }) { photo ->
@@ -335,7 +338,8 @@ private fun BodyTab(vm: ProgressViewModel, padding: PaddingValues, openMetric: (
         }
         Metric.entries.groupBy { it.group }.forEach { (group, metrics) ->
             item(key = "group-$group") { Section(group.label) }
-            items(metrics, key = { it.key }) { metric ->
+            itemsIndexed(metrics, key = { _, it -> it.key }) { index, metric ->
+                if (index > 0) Rule(GUTTER)
                 val entries = latest[metric.key].orEmpty()
                 val last = entries.firstOrNull()
                 Entry(
@@ -349,8 +353,11 @@ private fun BodyTab(vm: ProgressViewModel, padding: PaddingValues, openMetric: (
                         } else Text(tr("Add", "Dodaj"), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
                     },
                 )
-                Rule(GUTTER)
             }
+        }
+        item(key = "goals") {
+            Section(tr("Habits", "Nawyki"))
+            Entry(tr("Daily goals", "Cele dzienne"), supporting = tr("Water, sleep, steps and anything else you track every day", "Woda, sen, kroki i wszystko, co zapisujesz codziennie"), onClick = openGoals)
         }
     }
 }

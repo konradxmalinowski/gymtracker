@@ -5,6 +5,37 @@ All notable changes to this project are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.4.0] - 2026-12-24
+
+A redesign of every main screen. Installs over earlier 2.x versions and keeps
+all data.
+
+### Added
+
+- Tally marks count sets everywhere: one mark is one set, green once it is done
+- Progress > Overview shows what improved in the chosen period and by how much,
+  and compares the period with the one before
+- A finished workout is compared with the previous one from the same plan day,
+  and every set with the last workout with that exercise
+- Exercises lists the ones trained recently first, and each one names the other
+  muscles it works
+
+### Changed
+
+- Workout: weight, repetitions, the rest timer and "Log set" sit at the bottom
+  of the screen within reach of a thumb. Logging a set loads the next one, only
+  the exercise being trained is open, and tapping a finished set corrects it
+- Finishing a workout first shows what will be saved and which sets are left out
+- Today is about the next workout, with its exercises and planned sets, followed
+  by this week, the last workout and the latest record
+- The tabs are now Today, Training, Exercises, Progress and Profile. Training
+  holds the plan and the workout history, Profile holds settings and backups,
+  and daily goals are opened from Today, Progress or Profile
+- Progress has three parts instead of four. Records are grouped by exercise, and
+  the chart has a scale and an average line
+- Exercise filters are grouped by muscle, equipment and type, and none of them
+  is cut off at the edge of the screen
+
 ## [2.3.0] - 2026-12-23
 
 Installs over earlier 2.x versions and keeps all data.

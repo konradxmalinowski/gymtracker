@@ -85,6 +85,7 @@ class WorkoutRepository @Inject constructor(
 
     val active: Flow<SessionEntity?> = dao.observeActive()
     fun history(limit: Int = Int.MAX_VALUE) = dao.observeHistory(limit)
+    fun lastOfDay(planDayId: String) = dao.observeLastOfDay(planDayId)
     fun timerState(sessionId: String) = dao.observeState(sessionId)
     fun sessionRecords(sessionId: String): Flow<List<RecordRow>> = db.records().observeForSession(sessionId).map { rows ->
         rows.groupBy { Triple(it.record.exerciseId, it.record.recordType, it.record.repBucket) }.values.map { it.last() }
@@ -111,7 +112,8 @@ class WorkoutRepository @Inject constructor(
 
     suspend fun exerciseOfEntry(entryId: String) = dao.exercise(entryId)?.let { db.exercises().find(it.exerciseId) }
     suspend fun activeSession() = dao.active()
-    suspend fun lastSets(exerciseId: String, exceptSession: String) = dao.lastSets(exerciseId, exceptSession)
+    suspend fun lastSets(exerciseId: String, session: String) = dao.lastSets(exerciseId, session)
+    suspend fun previousOfDay(session: SessionEntity) = session.planDayId?.let { dao.previousOfDay(it, session.startedAt) }
 
     private fun newSession(title: String, at: Long = now()) = SessionEntity(
         title = title,

@@ -28,7 +28,8 @@ data class ExerciseFilter(
     val customOnly: Boolean = false,
     val homeOnly: Boolean = false,
 ) {
-    val extraCount get() = listOfNotNull(muscle, equipment, category, level, mechanic).size + listOf(customOnly, homeOnly).count { it }
+    /** Filters without a chip of their own above the list. */
+    val extraCount get() = listOfNotNull(level).size + listOf(customOnly, homeOnly).count { it }
 }
 
 fun filterExercises(rows: List<ExerciseRow>, filter: ExerciseFilter): List<ExerciseRow> {
@@ -65,6 +66,7 @@ private fun matchRank(row: ExerciseRow, phrase: String): Int {
 private fun searchText(row: ExerciseRow) = "${row.nameSearch} ${row.name.fold()} ${row.equipment.orEmpty()} ${row.muscles.orEmpty()}"
 
 val ExerciseRow.muscleList get() = muscles?.split('|').orEmpty()
+val ExerciseRow.helpingList get() = helpingMuscles?.split('|').orEmpty()
 fun decodeList(json: String): List<String> = runCatching { Json.decodeFromString<List<String>>(json) }.getOrDefault(emptyList())
 fun encodeList(list: List<String>): String = Json.encodeToString(list)
 fun imageUri(images: String): String? = decodeList(images).firstOrNull()?.let(::assetUri)

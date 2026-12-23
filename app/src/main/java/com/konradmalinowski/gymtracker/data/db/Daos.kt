@@ -28,6 +28,7 @@ data class ExerciseRow(
     @ColumnInfo(name = "is_favorite") val isFavorite: Boolean,
     @ColumnInfo(name = "last_performed_at") val lastPerformedAt: Long?,
     val muscles: String?,
+    @ColumnInfo(name = "helping_muscles") val helpingMuscles: String?,
 )
 
 @Dao
@@ -38,7 +39,9 @@ interface ExerciseDao {
                e.mechanic, e.level, e.equipment_slug, e.body_part, e.tracking_type, e.images,
                COALESCE(u.is_favorite, 0) AS is_favorite, u.last_performed_at,
                (SELECT GROUP_CONCAT(m.muscle_slug, '|') FROM exercise_muscle m
-                WHERE m.exercise_id = e.id AND m.role = 'primary') AS muscles
+                WHERE m.exercise_id = e.id AND m.role = 'primary') AS muscles,
+               (SELECT GROUP_CONCAT(m.muscle_slug, '|') FROM exercise_muscle m
+                WHERE m.exercise_id = e.id AND m.role = 'secondary') AS helping_muscles
         FROM exercise e LEFT JOIN exercise_user_data u ON u.exercise_id = e.id
         WHERE e.deleted_at IS NULL
         ORDER BY display_name COLLATE NOCASE
@@ -260,6 +263,17 @@ interface WorkoutDao {
     )
     fun observeHistory(limit: Int): Flow<List<SessionRow>>
 
+    @Query("SELECT * FROM workout_session WHERE status = 'completed' AND deleted_at IS NULL AND plan_day_id = :dayId ORDER BY started_at DESC LIMIT 1")
+    fun observeLastOfDay(dayId: String): Flow<SessionEntity?>
+
+    @Query(
+        """
+        SELECT * FROM workout_session WHERE plan_day_id = :dayId AND started_at < :before
+          AND status = 'completed' AND deleted_at IS NULL ORDER BY started_at DESC LIMIT 1
+        """,
+    )
+    suspend fun previousOfDay(dayId: String, before: Long): SessionEntity?
+
     @Query("SELECT * FROM workout_session WHERE status = 'completed' AND deleted_at IS NULL ORDER BY started_at")
     suspend fun completedSessions(): List<SessionEntity>
 
@@ -284,18 +298,19 @@ interface WorkoutDao {
     @Query("SELECT * FROM workout_set WHERE id = :id")
     suspend fun set(id: String): SetEntity?
 
-    /** Working sets of the most recent finished workout with the exercise. Deload weeks are skipped, they would drag the loads down. */
+    /** Working sets of the workout with the exercise that came before [session]. Deload weeks are skipped, they would drag the loads down. */
     @Query(
         """
         SELECT * FROM v_working_set WHERE exercise_id = :exerciseId AND set_type IN ('normal', 'failure')
           AND session_id = (SELECT session_id FROM v_working_set
-                            WHERE exercise_id = :exerciseId AND set_type IN ('normal', 'failure') AND session_id <> :exceptSession
+                            WHERE exercise_id = :exerciseId AND set_type IN ('normal', 'failure') AND session_id <> :session
+                              AND performed_at < (SELECT started_at FROM workout_session WHERE id = :session)
                               AND session_id NOT IN (SELECT id FROM workout_session WHERE is_deload = 1)
                             ORDER BY performed_at DESC LIMIT 1)
         ORDER BY performed_at, id
         """,
     )
-    suspend fun lastSets(exerciseId: String, exceptSession: String): List<WorkingSetView>
+    suspend fun lastSets(exerciseId: String, session: String): List<WorkingSetView>
 
     @Query("SELECT * FROM v_working_set WHERE exercise_id = :exerciseId ORDER BY performed_at, id")
     fun observeWorkingSets(exerciseId: String): Flow<List<WorkingSetView>>
@@ -370,6 +385,7 @@ interface WorkoutDao {
 data class RecordRow(
     @Embedded val record: RecordEntity,
     @ColumnInfo(name = "exercise_name") val exerciseName: String,
+    val images: String,
 )
 
 @Dao
@@ -379,7 +395,7 @@ interface RecordDao {
 
     @Query(
         """
-        SELECT r.*, $TITLE AS exercise_name
+        SELECT r.*, $TITLE AS exercise_name, e.images
         FROM personal_record r JOIN exercise e ON e.id = r.exercise_id
         LEFT JOIN exercise_user_data u ON u.exercise_id = r.exercise_id
         WHERE r.is_current = 1 ORDER BY r.achieved_at DESC
@@ -389,7 +405,7 @@ interface RecordDao {
 
     @Query(
         """
-        SELECT r.*, $TITLE AS exercise_name
+        SELECT r.*, $TITLE AS exercise_name, e.images
         FROM personal_record r JOIN exercise e ON e.id = r.exercise_id
         LEFT JOIN exercise_user_data u ON u.exercise_id = r.exercise_id
         WHERE r.session_id = :sessionId AND r.previous_value IS NOT NULL ORDER BY r.achieved_at

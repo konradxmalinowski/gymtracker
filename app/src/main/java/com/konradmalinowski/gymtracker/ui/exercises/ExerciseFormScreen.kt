@@ -71,7 +71,7 @@ fun ExerciseFormScreen(vm: ExerciseFormViewModel, onBack: () -> Unit) {
     }) { padding ->
         Column(Modifier.verticalScroll(scroll).padding(padding.plusBottom())) {
             Field(name, { name = it }, tr("Name", "Nazwa"), inset, error = tr("Give the exercise a name", "Nazwij ćwiczenie").takeIf { tried && name.isBlank() })
-            Section(tr("What do you log?", "Co zapisujesz?"))
+            Section(tr("What do you log?", "Co zapisujesz?"), divided = false)
             Chips(TrackingType.entries, { it == tracking }, { it.label }, inset) { tracking = it }
             Section(tr("Main muscles", "Główne mięśnie"))
             if (tried && primary.isEmpty()) Text(tr("Pick at least one", "Wybierz co najmniej jeden"), inset.padding(bottom = 4.dp), color = MaterialTheme.colorScheme.error)

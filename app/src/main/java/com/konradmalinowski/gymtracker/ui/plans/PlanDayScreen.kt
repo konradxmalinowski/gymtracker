@@ -125,7 +125,7 @@ fun PlanDayScreen(vm: PlanDayViewModel, onBack: () -> Unit, onAddExercises: () -
                             row.note,
                         ).joinToString("\n"),
                         onClick = { target = row.id }, onClickLabel = tr("Edit target", "Edytuj cel"),
-                        leading = { ExerciseThumb(row.images) },
+                        leading = { ExerciseThumb(row.images, row.name) },
                         trailing = {
                             OverflowMenu(
                                 buildList {
