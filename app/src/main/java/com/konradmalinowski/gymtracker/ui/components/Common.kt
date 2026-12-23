@@ -176,7 +176,7 @@ fun Entry(
             if (!supporting.isNullOrEmpty()) {
                 Text(
                     supporting, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 3, overflow = TextOverflow.Ellipsis,
+                    maxLines = 6, overflow = TextOverflow.Ellipsis,
                 )
             }
         }
