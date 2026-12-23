@@ -6,6 +6,13 @@ Offline workout log for Android. Plans, sets, rest timer, records, body measurem
 
 **[Download the latest APK](https://github.com/konradxmalinowski/gymtracker/releases/latest)** (Android 8.0 or newer)
 
+<p>
+  <img src="docs/screenshots/today.png" width="24%" alt="Today: the next day of the active plan, this week and recent workouts">
+  <img src="docs/screenshots/workout.png" width="24%" alt="Workout in progress: sets with last time's values and the rest timer">
+  <img src="docs/screenshots/progress.png" width="24%" alt="Progress: lifted volume over three months and sets per muscle">
+  <img src="docs/screenshots/exercises.png" width="24%" alt="Exercise library with search and filters">
+</p>
+
 ## What it does
 
 - Workouts from a plan or from scratch, with last time's values, a suggested next step, supersets, warm-up and drop sets, plate calculator, stopwatch and a rest timer that keeps running in the background
