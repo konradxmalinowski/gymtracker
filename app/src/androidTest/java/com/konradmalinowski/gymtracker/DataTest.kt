@@ -235,6 +235,29 @@ class DataTest {
         assertIntact()
     }
 
+    /** One damaged entry used to turn away the whole file. */
+    @Test
+    fun rowsWithoutTheirParentAreLeftOut() = runBlocking {
+        seed()
+        trainOnce()
+        val backup = decodeBackup(transfer.exportJson())
+        val set = backup.tables.getValue("workout_set").first()
+        val session = backup.tables.getValue("workout_session").single()
+        val damaged = backup.copy(
+            tables = backup.tables + mapOf(
+                "workout_set" to backup.tables.getValue("workout_set") + (set + mapOf("id" to "orphan", "session_exercise_id" to "gone")),
+                "workout_session" to listOf(session + mapOf("plan_id" to "gone", "plan_day_id" to "gone")),
+                "daily_goal_entry" to listOf(mapOf("id" to "entry", "goal_id" to "gone", "local_date" to "2026-01-02", "progress_value" to 1L, "created_at" to 1L, "updated_at" to 1L)),
+            ),
+        )
+        val sets = count("workout_set")
+        assertEquals(1, transfer.import(damaged, replace = true).size)
+        assertEquals("a workout only loses its link to a missing plan", 1L, count("workout_session", "plan_id IS NULL"))
+        assertEquals(sets, count("workout_set"))
+        assertEquals(0L, count("daily_goal_entry"))
+        assertIntact()
+    }
+
     @Test
     fun csvRoundTrip() = runBlocking {
         seed()

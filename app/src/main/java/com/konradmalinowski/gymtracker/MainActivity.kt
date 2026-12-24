@@ -53,6 +53,7 @@ import com.konradmalinowski.gymtracker.ui.lock.LockScreen
 import com.konradmalinowski.gymtracker.ui.lock.hideFromRecents
 import com.konradmalinowski.gymtracker.ui.onboarding.OnboardingScreen
 import com.konradmalinowski.gymtracker.ui.theme.GymTheme
+import com.konradmalinowski.gymtracker.ui.theme.followTheme
 import com.konradmalinowski.gymtracker.ui.theme.isDark
 import com.konradmalinowski.gymtracker.update.Updater
 import com.konradmalinowski.gymtracker.widget.WidgetUpdater
@@ -175,6 +176,8 @@ class MainActivity : ComponentActivity() {
             val places = rememberSaveableStateHolder()
             LaunchedEffect(ui.settings.appLock) { hideFromRecents(ui.settings.appLock) }
             GymTheme(ui.settings) {
+                val background = MaterialTheme.colorScheme.background
+                LaunchedEffect(ui.settings.theme, background) { followTheme(ui.settings.theme, background) }
                 when {
                     ui.startup == Startup.FAILED -> StartupFailed(vm::start)
                     ui.startup == Startup.WORKING -> Surface(Modifier.fillMaxSize()) {}

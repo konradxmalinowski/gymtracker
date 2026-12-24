@@ -71,10 +71,20 @@ fun groupCsv(text: String): List<CsvWorkout> {
         throw InvalidBackupException(tr("The CSV needs a header row with at least \"date\" and \"exercise\".", "Plik CSV musi mieć wiersz nagłówka z co najmniej kolumnami \"date\" i \"exercise\"."))
     }
     return rows.drop(1)
-        .map { fields -> header.zip(fields).associate { (key, value) -> key to value.removeFormulaGuard().trim() } }
+        .map { fields -> header.zip(fields).associate { (key, value) -> key to value.removeFormulaGuard().trim() }.withPlainMoment() }
         .filter { !it["date"].isNullOrEmpty() && !it["exercise"].isNullOrEmpty() }
         .groupBy { row -> row["date"] to (row["session_id"].orEmpty().ifEmpty { row["session_title"].orEmpty() }) }
         .values.map { group -> CsvWorkout(group.first()["session_id"]?.ifEmpty { null }, group) }
+}
+
+private val DAY_FIRST = Regex("""(\d{1,2})[.-](\d{1,2})[.-](\d{4})(?: .*)?""")
+private val SHORT_HOUR = Regex("""\d:\d\d(?::\d\d)?""")
+
+/** A spreadsheet that opens and saves the file rewrites 2026-01-31 as 31.01.2026 and 09:05 as 9:05. */
+private fun Map<String, String>.withPlainMoment(): Map<String, String> {
+    val date = DAY_FIRST.matchEntire(this["date"].orEmpty())?.destructured?.let { (day, month, year) -> "$year-${month.padStart(2, '0')}-${day.padStart(2, '0')}" }
+    val time = this["time"]?.takeIf(SHORT_HOUR::matches)?.let { "0$it" }
+    return this + listOfNotNull(date?.let { "date" to it }, time?.let { "time" to it })
 }
 
 private fun String.removeFormulaGuard() = if (length > 1 && this[0] == '\'' && this[1] in "=+-@") drop(1) else this

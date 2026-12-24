@@ -73,7 +73,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 /** What the import section shows. The parsed file stays here, it is too large for saved state. */
-data class ImportUi(val busy: Boolean = false, val error: String? = null, val bundle: Bundle? = null, val replace: Boolean = false, val preview: ImportPreview? = null, val csv: ImportFile.Csv? = null, val warnings: List<String> = emptyList())
+data class ImportUi(val busy: Boolean = false, val error: String? = null, val bundle: Bundle? = null, val replace: Boolean = false, val preview: ImportPreview? = null, val csv: ImportFile.Csv? = null, val warnings: List<String> = emptyList(), val done: String? = null)
 
 enum class ExportKind { ZIP, JSON, CSV }
 
@@ -90,7 +90,7 @@ class BackupViewModel @Inject constructor(private val transfer: TransferReposito
             } catch (e: InvalidBackupException) {
                 ImportUi(error = e.message)
             } catch (e: Exception) {
-                state.value = ImportUi(error = tr("That did not work. Nothing was changed.", "Nie udało się. Nic nie zostało zmienione."))
+                state.value = ImportUi(error = tr("That did not work. Nothing was changed.", "Nie udało się. Nic nie zostało zmienione.") + tr(" Reason: ", " Powód: ") + (e.message ?: e.javaClass.simpleName).take(200))
                 throw e
             }
         }
@@ -136,18 +136,27 @@ class BackupViewModel @Inject constructor(private val transfer: TransferReposito
     fun import(unit: WeightUnit = WeightUnit.KG) {
         val current = state.value
         work {
+            var done: String? = null
             val warnings = when {
-                current.bundle != null -> transfer.import(current.bundle, current.replace).also { messenger.show(tr("Import finished", "Import zakończony")) }
+                current.bundle != null -> transfer.import(current.bundle, current.replace).also { done = summary(current.preview) }
                 current.csv != null -> {
                     val added = transfer.importCsv(current.csv.text, unit)
-                    messenger.show(if (added == 0) tr("Nothing new, these workouts are already here", "Nic nowego, te treningi już tu są") else tr("${count(added, Noun.WORKOUT)} imported", "Zaimportowano: ${count(added, Noun.WORKOUT)}"))
+                    done = if (added == 0) tr("Nothing new, these workouts are already here.", "Nic nowego, te treningi już tu są.") else tr("Imported ${count(added, Noun.WORKOUT)}.", "Zaimportowano ${count(added, Noun.WORKOUT)}.")
                     emptyList()
                 }
                 else -> emptyList()
             }
             reminders.rescheduleAll()
-            ImportUi(warnings = warnings)
+            done?.let { messenger.show(it) }
+            ImportUi(warnings = warnings, done = done)
         }
+    }
+
+    /** A merge that adds nothing looks like a failure unless it says so. */
+    private fun summary(preview: ImportPreview?): String {
+        val changed = preview?.counts.orEmpty().filter { it.create + it.update > 0 }
+        if (changed.isEmpty()) return tr("Import finished. Everything in this file was already on the phone.", "Import zakończony. Wszystko z tego pliku było już w telefonie.")
+        return tr("Import finished. ", "Import zakończony. ") + changed.joinToString(", ") { "${it.label}: ${it.create + it.update}" } + "."
     }
 
     fun cancel() {
@@ -170,7 +179,7 @@ fun BackupScreen(vm: BackupViewModel, onBack: () -> Unit) {
         val scroll = rememberScrollState()
         var importTop by remember { mutableIntStateOf(0) }
         // The answer to a chosen file appears below the last row, often off screen.
-        LaunchedEffect(ui.preview != null, ui.error) { if (ui.preview != null || ui.error != null) scroll.animateScrollTo(importTop) }
+        LaunchedEffect(ui.preview != null, ui.error, ui.done) { if (ui.preview != null || ui.error != null || ui.done != null) scroll.animateScrollTo(importTop) }
         Column(Modifier.verticalScroll(scroll).padding(padding.plusBottom())) {
             if (ui.busy) LinearProgressIndicator(Modifier.fillMaxWidth().semantics { contentDescription = tr("Working", "Trwa przetwarzanie") })
             Section(tr("Weekly backup", "Cotygodniowa kopia"), divided = false)
@@ -194,8 +203,9 @@ fun BackupScreen(vm: BackupViewModel, onBack: () -> Unit) {
             Rule(GUTTER)
             Entry(tr("Workouts (CSV)", "Treningi (CSV)"), supporting = tr("One row per set, for a spreadsheet.", "Jeden wiersz na serię, do arkusza kalkulacyjnego."), onClick = { if (!ui.busy) csv.launch("gymtracker-workouts-$today.csv") })
             Box(Modifier.onGloballyPositioned { importTop = it.positionInParent().y.toInt() }) { Section(tr("Import", "Import")) }
-            Entry(tr("Choose a file", "Wybierz plik"), supporting = tr("A GymTracker backup (ZIP or JSON), or workouts from Strong, Hevy or a spreadsheet (CSV). Nothing is saved until you confirm.", "Kopia GymTrackera (ZIP lub JSON) albo treningi ze Strong, Hevy lub arkusza (CSV). Nic się nie zapisze bez Twojej zgody."), onClick = { if (!ui.busy) open.launch(arrayOf("application/zip", "application/x-zip-compressed", "application/json", "text/*", "application/octet-stream", "application/vnd.ms-excel")) })
+            Entry(tr("Choose a file", "Wybierz plik"), supporting = tr("A GymTracker backup (ZIP or JSON), or workouts from Strong, Hevy or a spreadsheet (CSV). Nothing is saved until you confirm.", "Kopia GymTrackera (ZIP lub JSON) albo treningi ze Strong, Hevy lub arkusza (CSV). Nic się nie zapisze bez Twojej zgody."), onClick = { if (!ui.busy) open.launch(arrayOf("*/*")) })
             ui.error?.let { Text(it, Modifier.padding(horizontal = GUTTER, vertical = 8.dp).semantics { liveRegion = LiveRegionMode.Polite }, color = MaterialTheme.colorScheme.error) }
+            ui.done?.let { Text(it, Modifier.padding(horizontal = GUTTER, vertical = 8.dp).semantics { liveRegion = LiveRegionMode.Polite }) }
             Warnings(ui.warnings)
             if (ui.preview != null) Preview(ui, vm)
         }

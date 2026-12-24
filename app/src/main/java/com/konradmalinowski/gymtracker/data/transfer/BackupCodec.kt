@@ -29,7 +29,11 @@ data class Bundle(
 fun decodeBackup(text: String): Bundle {
     val root = runCatching { Json.parseToJsonElement(text.removePrefix("\uFEFF")) as JsonObject }
         .getOrElse { throw InvalidBackupException(tr("This file is not a GymTracker backup.", "To nie jest kopia zapasowa GymTrackera.")) }
-    if ((root["format"] as? JsonPrimitive)?.contentOrNull != BACKUP_FORMAT) {
+    val format = (root["format"] as? JsonPrimitive)?.contentOrNull
+    if (format == PlanFile.FORMAT) {
+        throw InvalidBackupException(tr("This file holds a single plan. Open it in Training: menu in the top corner, Import a plan from a file.", "W tym pliku jest sam plan. Wczytaj go w zakładce Trening: menu w górnym rogu, Wczytaj plan z pliku."))
+    }
+    if (format != BACKUP_FORMAT) {
         throw InvalidBackupException(tr("This file is not a GymTracker backup.", "To nie jest kopia zapasowa GymTrackera."))
     }
     val version = (root["version"] as? JsonPrimitive)?.intOrNull ?: throw InvalidBackupException(tr("The backup has no version number.", "Kopia nie ma numeru wersji."))

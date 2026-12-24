@@ -75,6 +75,7 @@ import com.konradmalinowski.gymtracker.ui.components.Empty
 import com.konradmalinowski.gymtracker.ui.components.Entry
 import com.konradmalinowski.gymtracker.ui.components.Field
 import com.konradmalinowski.gymtracker.ui.components.GUTTER
+import com.konradmalinowski.gymtracker.ui.components.Hint
 import com.konradmalinowski.gymtracker.ui.components.Loading
 import com.konradmalinowski.gymtracker.ui.components.MenuAction
 import com.konradmalinowski.gymtracker.ui.components.OverflowMenu
@@ -118,7 +119,7 @@ fun PhotosScreen(vm: PhotosViewModel, onBack: () -> Unit, openPhoto: (String) ->
             if (comparing) TextButton({ stop() }) { Text(tr("Cancel", "Anuluj")) }
             else {
                 if ((state?.photos?.size ?: 0) > 1) TextButton({ comparing = true }) { Text(tr("Compare", "Porównaj")) }
-                IconButton({ adding = true }) { Icon(Icons.Outlined.AddAPhoto, tr("Add photo", "Dodaj zdjęcie")) }
+                IconButton({ adding = true }) { Icon(Icons.Outlined.AddAPhoto, tr("Add photos", "Dodaj zdjęcia")) }
                 state?.photos?.takeIf { it.isNotEmpty() }?.let { all ->
                     OverflowMenu(listOf(MenuAction(tr("Share all photos", "Udostępnij wszystkie zdjęcia")) { context.sharePhotos(all.map { vm.shareable(it.fileName) }) }))
                 }
@@ -128,7 +129,7 @@ fun PhotosScreen(vm: PhotosViewModel, onBack: () -> Unit, openPhoto: (String) ->
         val photos = state?.photos ?: return@Page Loading()
         if (photos.isEmpty()) {
             return@Page Empty(tr("No photos yet", "Nie masz jeszcze zdjęć"), tr("Same place, same light, every few weeks. Photos stay in the app and do not show up in your gallery.", "To samo miejsce, to samo światło, co kilka tygodni. Zdjęcia zostają w aplikacji i nie pojawiają się w galerii."), Modifier.padding(padding)) {
-                Button({ adding = true }, shape = MaterialTheme.shapes.small) { Text(tr("Add a photo", "Dodaj zdjęcie")) }
+                Button({ adding = true }, shape = MaterialTheme.shapes.small) { Text(tr("Add photos", "Dodaj zdjęcia")) }
             }
         }
         val present = photos.map { it.pose }.distinct()
@@ -178,21 +179,21 @@ private fun AddPhotoSheet(vm: PhotosViewModel, onDismiss: () -> Unit) {
     var date by rememberSaveable { mutableStateOf(LocalDate.now()) }
     var picking by rememberSaveable { mutableStateOf(false) }
     var target by rememberSaveable { mutableStateOf<Uri?>(null) }
-    val gallery = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
-        if (uri != null) {
-            vm.add(uri, pose, date)
+    val gallery = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia()) { uris ->
+        if (uris.isNotEmpty()) {
+            vm.add(uris, pose, date)
             onDismiss()
         }
     }
     val camera = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { taken ->
         val uri = target
         if (taken && uri != null) {
-            vm.add(uri, pose, date)
+            vm.add(listOf(uri), pose, date)
             onDismiss()
         }
     }
     val hasCamera = LocalContext.current.packageManager.hasSystemFeature(PackageManager.FEATURE_CAMERA_ANY)
-    Sheet(tr("Add photo", "Dodaj zdjęcie"), onDismiss) {
+    Sheet(tr("Add photos", "Dodaj zdjęcia"), onDismiss) {
         Chips(POSES.keys.toList(), { it == pose }, { POSES.getValue(it) }, Modifier.padding(horizontal = GUTTER)) { pose = it }
         Entry(tr("Date", "Data"), onClick = { picking = true }, trailing = { Text(date.relative(), style = MaterialTheme.typography.bodyLarge) })
         Column(Modifier.padding(horizontal = GUTTER, vertical = 8.dp), Arrangement.spacedBy(8.dp)) {
@@ -208,6 +209,7 @@ private fun AddPhotoSheet(vm: PhotosViewModel, onDismiss: () -> Unit) {
                 Modifier.fillMaxWidth().heightIn(min = 48.dp), shape = MaterialTheme.shapes.small,
             ) { Text(tr("Choose from gallery", "Wybierz z galerii")) }
         }
+        Hint(tr("You can pick several at once. They all get the pose and date above.", "Możesz wybrać kilka naraz. Wszystkie dostaną ujęcie i datę ustawione wyżej."))
     }
     if (picking) DateDialog(date, { picking = false }) { date = it }
 }

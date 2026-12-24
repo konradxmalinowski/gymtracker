@@ -1,8 +1,5 @@
 package com.konradmalinowski.gymtracker.ui.goals
 
-import android.os.Build
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -37,7 +34,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -64,7 +60,6 @@ import com.konradmalinowski.gymtracker.domain.tr
 import com.konradmalinowski.gymtracker.domain.trimNumber
 import com.konradmalinowski.gymtracker.domain.weekdaysLabel
 import com.konradmalinowski.gymtracker.notifications.REMINDER_SCHEDULED
-import com.konradmalinowski.gymtracker.notifications.canNotify
 import com.konradmalinowski.gymtracker.ui.components.BarChart
 import com.konradmalinowski.gymtracker.ui.components.ChartBar
 import com.konradmalinowski.gymtracker.ui.components.Confirm
@@ -257,8 +252,7 @@ fun GoalFormScreen(vm: GoalFormViewModel, onBack: () -> Unit) {
     var remindType by rememberSaveable { mutableStateOf(reminder?.reminderType ?: REMINDER_SCHEDULED) }
     var time by rememberSaveable { mutableStateOf(reminder?.timeOfDay ?: "18:00") }
     var interval by rememberSaveable { mutableStateOf(reminder?.intervalMinutes ?: 60) }
-    val request = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {}
-    val context = LocalContext.current
+    val askForNotifications = rememberNotificationRequest()
     var tried by rememberSaveable { mutableStateOf(false) }
     val scroll = rememberScrollState()
     val scope = rememberCoroutineScope()
@@ -269,7 +263,7 @@ fun GoalFormScreen(vm: GoalFormViewModel, onBack: () -> Unit) {
         SaveAction {
             tried = true
             if (valid) {
-                if (remind && Build.VERSION.SDK_INT >= 33 && !context.canNotify()) request.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+                if (remind) askForNotifications()
                 val scheduled = remindType == REMINDER_SCHEDULED
                 val plan = ReminderPlan(remindType, time.takeIf { scheduled }, interval.takeIf { !scheduled }).takeIf { remind }
                 vm.save(goal.copy(name = name.trim(), goalType = type, targetValue = if (type == GOAL_BOOLEAN) null else amount, unit = unit.trim().ifEmpty { null }.takeIf { type != GOAL_BOOLEAN }, activeWeekdays = days, icon = icon), plan, onBack)
