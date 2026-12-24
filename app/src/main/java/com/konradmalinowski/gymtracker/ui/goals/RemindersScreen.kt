@@ -134,6 +134,14 @@ fun RemindersScreen(vm: GoalsViewModel, onBack: () -> Unit, openReminder: (Strin
     }
 }
 
+/** Shows Android's question about notifications, unless the answer was already yes. */
+@Composable
+fun rememberNotificationRequest(): () -> Unit {
+    val context = LocalContext.current
+    val request = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {}
+    return { if (Build.VERSION.SDK_INT >= 33 && !context.canNotify()) request.launch(android.Manifest.permission.POST_NOTIFICATIONS) }
+}
+
 /** Only takes space while notifications are off. */
 @Composable
 fun NotificationNotice() {
@@ -149,7 +157,7 @@ fun NotificationNotice() {
     }
     if (allowed) return
     Row(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.errorContainer).padding(start = GUTTER, top = 4.dp, bottom = 4.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(tr("Notifications are off, so reminders stay silent.", "Powiadomienia są wyłączone, więc przypomnienia się nie pokażą."), Modifier.weight(1f), color = MaterialTheme.colorScheme.onErrorContainer)
+        Text(tr("Android does not let GymTracker show notifications.", "Android nie pozwala GymTrackerowi pokazywać powiadomień."), Modifier.weight(1f), color = MaterialTheme.colorScheme.onErrorContainer)
         TextButton({ if (Build.VERSION.SDK_INT >= 33) request.launch(android.Manifest.permission.POST_NOTIFICATIONS) else context.openNotificationSettings() }) {
             Text(tr("Turn on", "Włącz"), color = MaterialTheme.colorScheme.onErrorContainer)
         }
@@ -186,14 +194,13 @@ fun ReminderFormScreen(vm: ReminderFormViewModel, onBack: () -> Unit) {
     val scroll = rememberScrollState()
     val scope = rememberCoroutineScope()
     var pickingGoal by rememberSaveable { mutableStateOf(false) }
-    val request = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {}
-    val context = LocalContext.current
+    val askForNotifications = rememberNotificationRequest()
 
     Page(if (vm.isNew) tr("New reminder", "Nowe przypomnienie") else tr("Edit reminder", "Edytuj przypomnienie"), onBack, actions = {
         SaveAction {
             tried = true
             if (name.isNotBlank() && days != 0) {
-                if (Build.VERSION.SDK_INT >= 33 && !context.canNotify()) request.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+                askForNotifications()
                 val scheduled = type == REMINDER_SCHEDULED
                 vm.save(reminder.copy(name = name.trim(), icon = icon, goalId = goalId, reminderType = type, timeOfDay = time.takeIf { scheduled }, intervalMinutes = interval.takeIf { !scheduled }, activeWeekdays = days), onBack)
             } else {

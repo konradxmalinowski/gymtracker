@@ -67,6 +67,7 @@ import com.konradmalinowski.gymtracker.ui.components.decimalKeyboard
 import com.konradmalinowski.gymtracker.ui.components.plusBottom
 import com.konradmalinowski.gymtracker.ui.goals.ExactAlarmNotice
 import com.konradmalinowski.gymtracker.ui.goals.NotificationNotice
+import com.konradmalinowski.gymtracker.ui.goals.rememberNotificationRequest
 import com.konradmalinowski.gymtracker.ui.theme.LocalSettings
 import com.konradmalinowski.gymtracker.ui.theme.Numerals
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -140,6 +141,7 @@ fun SettingsScreen(group: SettingsGroup, vm: SettingsViewModel, onBack: () -> Un
     val context = LocalContext.current
     val activity = LocalActivity.current
     var dialog by rememberSaveable { mutableStateOf<String?>(null) }
+    val askForNotifications = rememberNotificationRequest()
     val inset = Modifier.padding(horizontal = GUTTER, vertical = 4.dp)
 
     /** Steps in the unit on screen, so pounds stay whole pounds. */
@@ -186,7 +188,11 @@ fun SettingsScreen(group: SettingsGroup, vm: SettingsViewModel, onBack: () -> Un
                 SettingsGroup.REST -> {
                     SwitchEntry(tr("Start after each set", "Start po każdej serii"), settings.timerAutoStart) { vm.set(SettingKeys.TIMER_AUTO_START, it) }
                     Entry(tr("Default rest", "Domyślna przerwa"), supporting = tr("Used when an exercise has no time of its own", "Gdy ćwiczenie nie ma własnego czasu"), onClick = { dialog = "rest" }, trailing = { Text(formatClock(settings.defaultRestSeconds), style = Numerals.body) })
-                    SwitchEntry(tr("Notification", "Powiadomienie"), settings.timerNotification, tr("Countdown on the lock screen and an alert when rest is over", "Odliczanie na ekranie blokady i sygnał na koniec przerwy")) { vm.set(SettingKeys.TIMER_NOTIFICATION, it) }
+                    SwitchEntry(tr("Notification", "Powiadomienie"), settings.timerNotification, tr("Countdown on the lock screen and an alert when rest is over", "Odliczanie na ekranie blokady i sygnał na koniec przerwy")) {
+                        if (it) askForNotifications()
+                        vm.set(SettingKeys.TIMER_NOTIFICATION, it)
+                    }
+                    if (settings.timerNotification) NotificationNotice()
                     SwitchEntry(tr("Sound", "Dźwięk"), settings.timerSound, enabled = settings.timerNotification) { vm.set(SettingKeys.TIMER_SOUND, it) }
                     SwitchEntry(tr("Vibration", "Wibracja"), settings.timerVibration) { vm.set(SettingKeys.TIMER_VIBRATION, it) }
                     ExactAlarmNotice(tr("Without this, Android may announce the end of rest late when the screen is off", "Bez tego Android może zgłosić koniec przerwy z opóźnieniem, gdy ekran jest wyłączony"))
@@ -207,10 +213,12 @@ fun SettingsScreen(group: SettingsGroup, vm: SettingsViewModel, onBack: () -> Un
 
                 SettingsGroup.REMINDER -> {
                     SwitchEntry(tr("Remind me to train", "Przypominaj mi o treningu"), settings.reminderEnabled, if (settings.reminderEnabled) "${settings.reminderDays.weekdaysLabel()}, ${settings.reminderTime}" else null) {
+                        if (it) askForNotifications()
                         vm.setReminder(it, settings.reminderDays.takeIf { days -> days != 0 } ?: MON_WED_FRI, settings.reminderTime)
                     }
                     if (settings.reminderEnabled) {
                         NotificationNotice()
+                        ExactAlarmNotice(tr("Without this, Android may show the reminder up to an hour late", "Bez tego Android może pokazać przypomnienie nawet godzinę później"))
                         WeekdayPicker(settings.reminderDays, inset) { if (it != 0) vm.setReminder(true, it, settings.reminderTime) }
                         Entry(tr("Time", "Czas"), onClick = { dialog = "time" }, trailing = { Text(settings.reminderTime, style = Numerals.body) })
                     }

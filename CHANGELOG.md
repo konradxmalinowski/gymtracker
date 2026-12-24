@@ -5,6 +5,27 @@ All notable changes to this project are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.4.1] - 2026-12-24
+
+### Added
+
+- Several progress photos can be added at once. They all get the pose and the
+  date set on the screen
+
+### Fixed
+
+- The end of a rest and reminders come on time. Android 14 and newer could hold
+  them back, by over a minute for a rest and up to an hour for a reminder
+- The phone vibrates at the end of a rest with the screen off, and reminders
+  vibrate too
+- Turning on a reminder or the rest timer notification asks for permission to
+  show notifications, and the settings say when Android blocks them
+- Import reads a ZIP that was unpacked and packed again, a renamed backup, and
+  CSV files saved by a spreadsheet (other encodings, dates like 31.01.2026)
+- Import leaves the result on the screen: what was added, or why it failed
+- No white screen when coming back to the app with a dark theme set in the app
+  and a light one in the system
+
 ## [2.4.0] - 2026-12-24
 
 A redesign of every main screen. Installs over earlier 2.x versions and keeps

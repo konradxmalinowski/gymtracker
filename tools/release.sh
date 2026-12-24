@@ -57,7 +57,7 @@ cp app/build/outputs/apk/release/app-release.apk "$apk"
 "$apksigner" verify --print-certs "$apk" | grep -qi "SHA-256 digest: $CERTIFICATE" || die "the APK is signed with a different key"
 
 {
-  echo "**Install:** download \`GymTracker-$version.apk\` and open it on the phone, or use Settings > Updates in the app. Needs Android 8.0 or newer."
+  echo "**Install:** download \`GymTracker-$version.apk\` and open it on the phone, or use Profile > Updates in the app. Needs Android 8.0 or newer."
   echo "$changes"
   echo
   echo "SHA-256: \`$(shasum -a 256 "$apk" | cut -d' ' -f1)\`"

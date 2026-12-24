@@ -80,7 +80,7 @@ fun TrainingScreen(plans: PlansViewModel, history: HistoryViewModel, openPlan: (
         OverflowMenu(
             listOf(
                 MenuAction(tr("Ready-made plans", "Gotowe plany")) { dialog = "ready" },
-                MenuAction(tr("Import a plan from a file", "Wczytaj plan z pliku")) { import.launch(arrayOf("application/json", "text/*", "application/octet-stream")) },
+                MenuAction(tr("Import a plan from a file", "Wczytaj plan z pliku")) { import.launch(arrayOf("*/*")) },
             ),
         )
     }) { padding ->

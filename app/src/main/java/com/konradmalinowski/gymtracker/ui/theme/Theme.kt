@@ -1,5 +1,8 @@
 package com.konradmalinowski.gymtracker.ui.theme
 
+import android.app.Activity
+import android.app.UiModeManager
+import android.os.Build
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
@@ -12,6 +15,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.DeviceFontFamilyName
 import androidx.compose.ui.text.font.Font
@@ -19,6 +23,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.graphics.drawable.toDrawable
 import com.konradmalinowski.gymtracker.data.settings.Settings
 import com.konradmalinowski.gymtracker.data.settings.ThemeMode
 
@@ -155,6 +160,19 @@ private val GymShapes = Shapes(
     large = RoundedCornerShape(12.dp),
     extraLarge = RoundedCornerShape(16.dp),
 )
+
+/** Tells Android which look was chosen here, so what it draws itself (splash, switching apps) has the same background. */
+fun Activity.followTheme(theme: ThemeMode, background: Color) {
+    window.setBackgroundDrawable(background.toArgb().toDrawable())
+    if (Build.VERSION.SDK_INT < 31) return
+    getSystemService(UiModeManager::class.java).setApplicationNightMode(
+        when (theme) {
+            ThemeMode.SYSTEM -> UiModeManager.MODE_NIGHT_AUTO
+            ThemeMode.LIGHT -> UiModeManager.MODE_NIGHT_NO
+            ThemeMode.DARK -> UiModeManager.MODE_NIGHT_YES
+        },
+    )
+}
 
 @Composable
 fun Settings.isDark() = when (theme) {

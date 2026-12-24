@@ -1,9 +1,5 @@
 package com.konradmalinowski.gymtracker.ui.workout
 
-import android.Manifest
-import android.os.Build
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
@@ -38,7 +34,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -58,7 +53,6 @@ import com.konradmalinowski.gymtracker.domain.formatClock
 import com.konradmalinowski.gymtracker.domain.formatDuration
 import com.konradmalinowski.gymtracker.domain.tr
 import com.konradmalinowski.gymtracker.domain.volumeOf
-import com.konradmalinowski.gymtracker.notifications.canNotify
 import com.konradmalinowski.gymtracker.ui.components.Confirm
 import com.konradmalinowski.gymtracker.ui.components.Figure
 import com.konradmalinowski.gymtracker.ui.components.GUTTER
@@ -70,6 +64,7 @@ import com.konradmalinowski.gymtracker.ui.components.Rule
 import com.konradmalinowski.gymtracker.ui.components.Sheet
 import com.konradmalinowski.gymtracker.ui.components.Tally
 import com.konradmalinowski.gymtracker.ui.components.TextDialog
+import com.konradmalinowski.gymtracker.ui.goals.rememberNotificationRequest
 import com.konradmalinowski.gymtracker.ui.theme.LocalSettings
 import com.konradmalinowski.gymtracker.ui.theme.Numerals
 import kotlinx.coroutines.delay
@@ -224,14 +219,13 @@ fun WorkoutScreen(
 /** Asked once the first rest starts, when it is clear what the notification is for. */
 @Composable
 private fun AskForNotifications(resting: Boolean) {
-    val context = LocalContext.current
     val wanted = LocalSettings.current.timerNotification
     var asked by rememberSaveable { mutableStateOf(false) }
-    val request = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {}
+    val ask = rememberNotificationRequest()
     LaunchedEffect(resting) {
-        if (resting && wanted && !asked && Build.VERSION.SDK_INT >= 33 && !context.canNotify()) {
+        if (resting && wanted && !asked) {
             asked = true
-            request.launch(Manifest.permission.POST_NOTIFICATIONS)
+            ask()
         }
     }
 }

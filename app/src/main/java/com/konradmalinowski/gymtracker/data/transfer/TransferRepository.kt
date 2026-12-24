@@ -3,6 +3,7 @@ package com.konradmalinowski.gymtracker.data.transfer
 import android.content.Context
 import android.database.sqlite.SQLiteDatabase
 import android.net.Uri
+import android.util.Log
 import androidx.room.withTransaction
 import androidx.sqlite.db.SupportSQLiteDatabase
 import com.konradmalinowski.gymtracker.BuildConfig
@@ -32,6 +33,7 @@ import com.konradmalinowski.gymtracker.domain.trimNumber
 import com.konradmalinowski.gymtracker.domain.volumeOf
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.File
+import java.io.InputStream
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.ZoneId
@@ -108,9 +110,16 @@ class TransferRepository @Inject constructor(
     private fun Double?.plain() = this?.let { trimNumber(it, 3).replace(',', '.') }.orEmpty()
 
     suspend fun read(uri: Uri): String = withContext(Dispatchers.IO) {
-        context.contentResolver.openInputStream(uri)?.use { it.readBytes().decodeToString() }
-            ?: throw InvalidBackupException(tr("The file could not be opened.", "Nie udało się otworzyć pliku."))
+        input(uri).use { decodeText(it.readBytes()) }
     }
+
+    /** The app that holds the file, such as a cloud drive without a connection, can fail in its own ways. */
+    private fun input(uri: Uri): InputStream = try {
+        context.contentResolver.openInputStream(uri)
+    } catch (e: Exception) {
+        Log.w("GymTracker", "File not opened", e)
+        null
+    } ?: throw InvalidBackupException(tr("The file could not be opened. If it is in the cloud, download it to the phone first.", "Nie udało się otworzyć pliku. Jeśli jest w chmurze, najpierw pobierz go na telefon."))
 
     suspend fun write(uri: Uri, text: String) = withContext(Dispatchers.IO) {
         context.contentResolver.openOutputStream(uri, "wt")?.use { it.write(text.encodeToByteArray()) }
@@ -134,15 +143,15 @@ class TransferRepository @Inject constructor(
 
     suspend fun open(uri: Uri): ImportFile = withContext(Dispatchers.IO) {
         staging.deleteRecursively()
-        val input = context.contentResolver.openInputStream(uri)?.buffered() ?: throw InvalidBackupException(tr("The file could not be opened.", "Nie udało się otworzyć pliku."))
-        input.use {
+        input(uri).buffered().use {
             it.mark(4)
-            val head = ByteArray(4).also { bytes -> it.read(bytes) }
+            // A single read may return less when the file comes over a network.
+            val head = ByteArray(4) { _ -> it.read().toByte() }
             it.reset()
             val text = if (isZip(head)) {
                 readArchive(it, staging) ?: throw InvalidBackupException(tr("This file is not a GymTracker backup.", "To nie jest kopia zapasowa GymTrackera."))
             } else {
-                it.readBytes().decodeToString()
+                decodeText(it.readBytes())
             }
             if (text.trimStart('\uFEFF', ' ', '\n', '\r', '\t').startsWith("{")) ImportFile.Backup(decodeBackup(text)) else ImportFile.Csv(text, readCsv(text))
         }
@@ -189,11 +198,14 @@ class TransferRepository @Inject constructor(
             val sql = db.openHelper.writableDatabase
             val (tables, notes) = resolve(bundle)
             if (replace) clearUserData(sql)
+            // One row without its parent must not turn away the whole file. What is still broken at the end is cleaned up below.
+            sql.execSQL("PRAGMA defer_foreign_keys = ON")
             val activePlan = firstId(sql, "SELECT id FROM plan WHERE is_active = 1 AND deleted_at IS NULL")
             val running = firstId(sql, "SELECT id FROM workout_session WHERE status = 'in_progress'")
             for (spec in TABLES) write(sql, spec, tables[spec.name].orEmpty())
             enforceSingles(sql, activePlan, running)
-            notes
+            val orphans = removeOrphans(sql)
+            if (orphans == 0) notes else notes + tr("Entries left out because the file does not have what they belong to: $orphans.", "Wpisy pominięte, bo w pliku brakuje tego, do czego należą: $orphans.")
         }
         moveStagedImages()
         val importable = bundle.settings.filterKeys { it in SettingKeys.all }
@@ -203,6 +215,23 @@ class TransferRepository @Inject constructor(
         settings.setRaw(DeviceKeys.HEALTH_LAST_WRITE, "0")
         recompute()
         warnings
+    }
+
+    /** Drops a reference that may be empty, otherwise the row itself, until every reference leads somewhere. Returns the number of rows dropped. */
+    private fun removeOrphans(sql: SupportSQLiteDatabase): Int {
+        var removed = 0
+        while (true) {
+            val broken = sql.query("PRAGMA foreign_key_check").rows().ifEmpty { return removed }
+            for (row in broken) {
+                val table = row["table"] as String
+                val link = sql.query("PRAGMA foreign_key_list(`$table`)").rows().first { it["id"] == row["fkid"] }
+                if (link["on_delete"] == "SET NULL") sql.execSQL("UPDATE `$table` SET `${link["from"]}` = NULL WHERE rowid = ?", arrayOf(row["rowid"]))
+                else {
+                    sql.execSQL("DELETE FROM `$table` WHERE rowid = ?", arrayOf(row["rowid"]))
+                    removed++
+                }
+            }
+        }
     }
 
     private fun firstId(sql: SupportSQLiteDatabase, query: String) = sql.query(query).use { if (it.moveToFirst()) it.getString(0) else null }
@@ -232,7 +261,7 @@ class TransferRepository @Inject constructor(
             } else if (row.stamp(spec) > local) {
                 val names = known.keys.filter { it !in spec.keys && it != "id" }
                 sql.execSQL(
-                    "UPDATE `${spec.name}` SET ${names.joinToString { "`$it` = ?" }} WHERE ${spec.keys.joinToString(" AND ") { "`$it` = ?" }}",
+                    "UPDATE OR IGNORE `${spec.name}` SET ${names.joinToString { "`$it` = ?" }} WHERE ${spec.keys.joinToString(" AND ") { "`$it` = ?" }}",
                     (names.map { known[it] } + spec.keys.map { known[it] }).toTypedArray(),
                 )
             }
