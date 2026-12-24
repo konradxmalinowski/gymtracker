@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="pl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f3f2ec">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'self'; script-src 'self'; base-uri 'none'; form-action 'none'">
+  <title>GymTracker: dziennik treningowy na siłownię bez zasięgu</title>
+  <meta name="description" content="Darmowy dziennik treningowy na Androida, działa offline: plany, serie, przerwy, rekordy i 2791 ćwiczeń. Bez konta i reklam, otwarty kod.">
+  <link rel="canonical" href="https://konradxmalinowski.github.io/gymtracker/pl/">
+  <link rel="alternate" hreflang="en" href="https://konradxmalinowski.github.io/gymtracker/">
+  <link rel="alternate" hreflang="pl" href="https://konradxmalinowski.github.io/gymtracker/pl/">
+  <meta property="og:title" content="GymTracker: dziennik treningowy na siłownię bez zasięgu">
+  <meta property="og:description" content="Darmowy dziennik treningowy na Androida, działa offline. Bez konta i reklam, otwarty kod.">
+  <meta property="og:type" content="website">
+  <meta property="og:locale" content="pl_PL">
+  <meta property="og:url" content="https://konradxmalinowski.github.io/gymtracker/pl/">
+  <meta property="og:image" content="https://konradxmalinowski.github.io/gymtracker/screenshots/workout.png">
+  <link rel="icon" href="../icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="../site.css">
+  <script src="../console.js" defer></script>
+</head>
+<body>
+  <a class="skip" href="#main">Przejdź do treści</a>
+  <header class="top"><div class="wrap">
+    <a class="name" href="./"><img src="../icon.svg" width="28" height="28" alt="">GymTracker</a>
+    <nav aria-label="Główna">
+      <a href="#screens">Ekrany</a>
+      <a href="#data">Dane</a>
+      <a href="#install">Instalacja</a>
+      <a href="../" hreflang="en" lang="en">English</a>
+    </nav>
+  </div></header>
+
+  <main id="main" class="wrap">
+    <section class="hero">
+      <div class="intro">
+        <h1>Dziennik treningowy na siłownię bez zasięgu.</h1>
+        <p class="lead">GymTracker to darmowa aplikacja na Androida. Zapisujesz serię między podejściami, aplikacja odlicza przerwę, a po kilku tygodniach widać, które ćwiczenia idą w górę, a które stoją. Nie ma konta, reklam ani serwera.</p>
+        <p class="actions">
+          <a class="button" href="https://github.com/konradxmalinowski/gymtracker/releases/latest">Pobierz plik APK</a>
+          <a href="https://github.com/konradxmalinowski/gymtracker">Kod na GitHubie</a>
+        </p>
+        <p class="muted">Android 8.0 lub nowszy, około 28 MB, licencja MIT.</p>
+      </div>
+      <figure class="try">
+        <div class="phone" id="console"><noscript><img src="../screenshots/workout.png" width="540" height="1200" alt="Ekran treningu: dwie z trzynastu serii zapisane, odliczanie przerwy i przyciski następnej serii"></noscript></div>
+        <figcaption class="muted" data-live="Ta kopia ekranu treningu działa. Zapisz parę serii, nic się tu nie zachowa.">Ekran treningu.</figcaption>
+      </figure>
+    </section>
+
+    <section id="screens" aria-labelledby="screens-title">
+      <h2 id="screens-title">Każda zakładka odpowiada na jedno pytanie</h2>
+      <p class="muted">Jest ich pięć: Dzisiaj, Trening, Ćwiczenia, Postępy i Profil. Tu są trzy z nich, na zrzutach z angielskiej wersji.</p>
+      <p class="swipe-hint" aria-hidden="true">Przesuń w bok, żeby zobaczyć więcej</p>
+      <ul class="screens" tabindex="0" aria-labelledby="screens-title">
+        <li>
+          <h3>Co teraz trenuję?</h3>
+          <p><b>Dzisiaj</b> otwiera się na następnym dniu planu. Jedna kreska to jedna zaplanowana seria. Niżej jest ten tydzień obok poprzedniego.</p>
+          <img src="../screenshots/today.png" width="540" height="1200" loading="lazy" alt="Zakładka Dzisiaj: następny trening z czterema ćwiczeniami i trzynastoma seriami oraz podsumowanie tygodnia">
+        </li>
+        <li>
+          <h3>Jak się robi to ćwiczenie?</h3>
+          <p><b>Ćwiczenia</b> to biblioteka 2791 pozycji, 873 mają zdjęcia. Szukasz po nazwie, mięśniu albo sprzęcie i możesz dodać własne.</p>
+          <img src="../screenshots/exercises.png" width="540" height="1200" loading="lazy" alt="Zakładka Ćwiczenia: wyszukiwarka, filtry mięśni, sprzętu i rodzaju oraz ostatnio trenowane ćwiczenia">
+        </li>
+        <li>
+          <h3>Czy idzie mi lepiej?</h3>
+          <p><b>Postępy</b> pokazują, co poszło w górę i o ile: przez cztery tygodnie, trzy miesiące, rok albo od początku. To, co stoi, ma osobną listę.</p>
+          <img src="../screenshots/progress.png" width="540" height="1200" loading="lazy" alt="Zakładka Postępy: pięć ćwiczeń, które poprawiły się przez trzy miesiące, z poprzednim i obecnym wynikiem">
+        </li>
+      </ul>
+    </section>
+
+    <section aria-labelledby="more-title">
+      <h2 id="more-title">Co jeszcze jest w aplikacji</h2>
+      <dl class="more">
+        <div><dt>Serie</dt><dd>Superserie, serie rozgrzewkowe i drop sety, kalkulator talerzy, stoper do ćwiczeń na czas.</dd></div>
+        <div><dt>Plany</dt><dd>Gotowe albo własne, rozpisane na dni tygodnia, z tygodniami deload. Plan można przekazać jako plik.</dd></div>
+        <div><dt>Rekordy</dt><dd>Szacowany ciężar maksymalny, wykresy objętości, serie na mięsień w tygodniu i kalendarz treningów.</dd></div>
+        <div><dt>Ciało</dt><dd>Waga, wymiary i zdjęcia postępów obok siebie.</dd></div>
+        <div><dt>Cele</dt><dd>Cele dzienne i przypomnienia, na które odpowiadasz prosto z powiadomienia.</dd></div>
+        <div><dt>Kopie</dt><dd>Pełna kopia co tydzień w wybranym folderze. ZIP, JSON i CSV, kiedy chcesz.</dd></div>
+        <div><dt>Blokada</dt><dd>Odcisk palca, twarz albo blokada ekranu telefonu, jeśli ją włączysz.</dd></div>
+        <div><dt>Wygląd</dt><dd>Jasny i ciemny motyw, kilogramy lub funty, polski i angielski, widżet na ekran główny.</dd></div>
+      </dl>
+    </section>
+
+    <section id="data" class="permissions" aria-labelledby="data-title">
+      <div>
+        <h2 id="data-title">O co aplikacja prosi Androida</h2>
+        <p>Dziennik to baza danych w telefonie. Aplikacja nigdzie go nie wysyła i nigdy nie prosi o lokalizację, kontakty, aparat ani mikrofon.</p>
+        <p>Jedna kopia może jednak wyjść z telefonu: przy włączonej kopii zapasowej Androida system może zapisać dziennik na Twoim koncie Google. Zdjęcia postępów do niej nie trafiają.</p>
+      </div>
+      <table>
+        <thead><tr><th scope="col">Uprawnienie</th><th scope="col">Do czego służy</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">Internet, instalowanie aplikacji</th><td>Pyta GitHuba o najnowsze wydanie i instaluje je za Twoją zgodą. Codzienne sprawdzanie można wyłączyć.</td></tr>
+          <tr><th scope="row">Powiadomienia, wibracje, dokładne alarmy, start z telefonem</th><td>Koniec przerwy i przypomnienia, także po ponownym uruchomieniu telefonu.</td></tr>
+          <tr><th scope="row">Biometria</th><td>Opcjonalna blokada.</td></tr>
+          <tr><th scope="row">Health Connect: zapis treningów, odczyt wagi</th><td>Opcjonalne, domyślnie wyłączone.</td></tr>
+        </tbody>
+      </table>
+    </section>
+
+    <section aria-labelledby="broke-title">
+      <h2 id="broke-title">Co się zepsuło</h2>
+      <ul class="broke">
+        <li>
+          <h3>Przypomnienia się spóźniały</h3>
+          <p class="rem">Android 14 i nowsze potrafiły opóźnić koniec przerwy o ponad minutę, a przypomnienie nawet o godzinę.</p>
+          <p class="add">Od wersji 2.4.1 jedno i drugie działa na dokładnych alarmach.</p>
+        </li>
+        <li>
+          <h3>Biały błysk na ciemnym ekranie</h3>
+          <p class="rem">Przy ciemnym motywie w aplikacji i jasnym w telefonie po powrocie do aplikacji najpierw pokazywał się biały ekran.</p>
+          <p class="add">Okno trzyma się teraz motywu ustawionego w aplikacji.</p>
+        </li>
+        <li>
+          <h3>Wersja 2 nie instaluje się na wersję 1</h3>
+          <p class="rem">Wersja 1 powstała w React Native, wersja 2 w Kotlinie i ma nowy klucz podpisu. Android nie pozwala zainstalować jednej na drugiej.</p>
+          <p class="add">Historię przenosi plik kopii. <a href="https://github.com/konradxmalinowski/gymtracker#updating-from-the-expo-version-1x">Instrukcja w README</a> (po angielsku)</p>
+        </li>
+      </ul>
+    </section>
+
+    <section id="install" class="install" aria-labelledby="install-title">
+      <div>
+        <h2 id="install-title">Instalacja</h2>
+        <ol>
+          <li>Pobierz plik APK z najnowszego wydania na GitHubie. Aplikacji nie ma w Google Play.</li>
+          <li>Otwórz plik. Android raz zapyta, czy przeglądarka może instalować aplikacje.</li>
+          <li>Kolejne wersje pobierzesz w samej aplikacji: Profil &gt; Aktualizacje.</li>
+        </ol>
+        <p class="actions"><a class="button" href="https://github.com/konradxmalinowski/gymtracker/releases/latest">Pobierz plik APK</a></p>
+      </div>
+      <div>
+        <h3>Historia ze Strong albo Hevy</h3>
+        <p>Wyeksportuj tam treningi do pliku CSV i otwórz go w Profil &gt; Kopia i import. Aplikacja dopasuje ćwiczenia do biblioteki, a brakujące utworzy. Nic się nie zapisze bez Twojej zgody.</p>
+        <h3>Coś nie działa</h3>
+        <p><a href="https://github.com/konradxmalinowski/gymtracker/issues">Zgłoś to na GitHubie</a>. Pomysły, tłumaczenia i kod też są mile widziane.</p>
+      </div>
+    </section>
+  </main>
+
+  <footer><div class="wrap muted">
+    <span>Autor: <a href="https://konrad.malinowski.ct8.pl/pl/">Konrad Malinowski</a></span>
+    <span><a href="https://github.com/konradxmalinowski/gymtracker/blob/main/CHANGELOG.md">Lista zmian</a></span>
+    <span>Kod: <a href="https://github.com/konradxmalinowski/gymtracker/blob/main/LICENSE">MIT</a>. Baza ćwiczeń: <a href="https://github.com/konradxmalinowski/gymtracker/blob/main/THIRD_PARTY_NOTICES.md">źródła i licencje</a></span>
+  </div></footer>
+</body>
+</html>

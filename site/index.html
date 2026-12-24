@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f3f2ec">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'self'; script-src 'self'; base-uri 'none'; form-action 'none'">
+  <title>GymTracker: a workout log for gyms with no signal</title>
+  <meta name="description" content="Free offline workout log for Android: plans, sets, rest timer, records and 2791 exercises. No account, no ads, open source.">
+  <link rel="canonical" href="https://konradxmalinowski.github.io/gymtracker/">
+  <link rel="alternate" hreflang="en" href="https://konradxmalinowski.github.io/gymtracker/">
+  <link rel="alternate" hreflang="pl" href="https://konradxmalinowski.github.io/gymtracker/pl/">
+  <meta property="og:title" content="GymTracker: a workout log for gyms with no signal">
+  <meta property="og:description" content="Free offline workout log for Android. No account, no ads, open source.">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://konradxmalinowski.github.io/gymtracker/">
+  <meta property="og:image" content="https://konradxmalinowski.github.io/gymtracker/screenshots/workout.png">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="site.css">
+  <script src="console.js" defer></script>
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "MobileApplication",
+    "name": "GymTracker",
+    "url": "https://konradxmalinowski.github.io/gymtracker/",
+    "description": "Offline workout log for Android: plans, sets, rest timer, records and 2791 exercises.",
+    "applicationCategory": "HealthApplication",
+    "operatingSystem": "Android 8.0 or newer",
+    "inLanguage": ["en", "pl"],
+    "isAccessibleForFree": true,
+    "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
+    "license": "https://github.com/konradxmalinowski/gymtracker/blob/main/LICENSE",
+    "downloadUrl": "https://github.com/konradxmalinowski/gymtracker/releases/latest",
+    "author": { "@type": "Person", "name": "Konrad Malinowski", "url": "https://konrad.malinowski.ct8.pl/" }
+  }
+  </script>
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="top"><div class="wrap">
+    <a class="name" href="./"><img src="icon.svg" width="28" height="28" alt="">GymTracker</a>
+    <nav aria-label="Main">
+      <a href="#screens">Screens</a>
+      <a href="#data">Data</a>
+      <a href="#install">Install</a>
+      <a href="pl/" hreflang="pl" lang="pl">Polski</a>
+    </nav>
+  </div></header>
+
+  <main id="main" class="wrap">
+    <section class="hero">
+      <div class="intro">
+        <h1>A workout log for gyms with no signal.</h1>
+        <p class="lead">GymTracker is a free Android app. You log a set between lifts, it counts down the rest, and after a few weeks it shows which exercises went up and which stand still. It has no accounts, no ads and no server.</p>
+        <p class="actions">
+          <a class="button" href="https://github.com/konradxmalinowski/gymtracker/releases/latest">Download the APK</a>
+          <a href="https://github.com/konradxmalinowski/gymtracker">Source on GitHub</a>
+        </p>
+        <p class="muted">Android 8.0 or newer, about 28 MB, MIT licence.</p>
+      </div>
+      <figure class="try">
+        <div class="phone" id="console"><noscript><img src="screenshots/workout.png" width="540" height="1200" alt="Workout screen: two of thirteen sets logged, the rest timer and the controls for the next set"></noscript></div>
+        <figcaption class="muted" data-live="This copy of the workout screen works. Log a few sets, nothing you do here is saved.">The workout screen.</figcaption>
+      </figure>
+    </section>
+
+    <section id="screens" aria-labelledby="screens-title">
+      <h2 id="screens-title">Each tab answers one question</h2>
+      <p class="muted">The app has five: Today, Training, Exercises, Progress and Profile. Here are three of them.</p>
+      <p class="swipe-hint" aria-hidden="true">Swipe sideways for more</p>
+      <ul class="screens" tabindex="0" aria-labelledby="screens-title">
+        <li>
+          <h3>What am I training next?</h3>
+          <p><b>Today</b> opens on the next day of your plan. One mark is one planned set. Below it is this week, next to the last one.</p>
+          <img src="screenshots/today.png" width="540" height="1200" loading="lazy" alt="Today: the next workout with four exercises and thirteen planned sets, and this week's totals">
+        </li>
+        <li>
+          <h3>How do I do this exercise?</h3>
+          <p><b>Exercises</b> is a library of 2791, with pictures for 873. Search by name, muscle or equipment, and add your own.</p>
+          <img src="screenshots/exercises.png" width="540" height="1200" loading="lazy" alt="Exercises: search, filters by muscle, equipment and type, and recently trained exercises">
+        </li>
+        <li>
+          <h3>Am I getting better?</h3>
+          <p><b>Progress</b> lists what went up and by how much, over four weeks, three months, a year or all time. What stands still has its own list.</p>
+          <img src="screenshots/progress.png" width="540" height="1200" loading="lazy" alt="Progress: five exercises that improved in three months, each with the earlier and the current result">
+        </li>
+      </ul>
+    </section>
+
+    <section aria-labelledby="more-title">
+      <h2 id="more-title">Also in the app</h2>
+      <dl class="more">
+        <div><dt>Sets</dt><dd>Supersets, warm-up and drop sets, a plate calculator, a stopwatch for timed exercises.</dd></div>
+        <div><dt>Plans</dt><dd>Ready-made or your own, split into weekdays, with deload weeks. A plan can be shared as a file.</dd></div>
+        <div><dt>Records</dt><dd>Estimated one-rep max, volume charts, weekly sets per muscle and a workout calendar.</dd></div>
+        <div><dt>Body</dt><dd>Weight, measurements and progress photos side by side.</dd></div>
+        <div><dt>Goals</dt><dd>Daily goals, with reminders you can answer from the notification.</dd></div>
+        <div><dt>Copies</dt><dd>A full copy every week in a folder you choose. ZIP, JSON and CSV whenever you want.</dd></div>
+        <div><dt>Lock</dt><dd>Fingerprint, face or the phone's screen lock, if you turn it on.</dd></div>
+        <div><dt>Look</dt><dd>Light and dark theme, kilograms or pounds, English and Polish, a home screen widget.</dd></div>
+      </dl>
+    </section>
+
+    <section id="data" class="permissions" aria-labelledby="data-title">
+      <div>
+        <h2 id="data-title">What the app asks Android for</h2>
+        <p>Your log is a database on the phone. The app does not send it anywhere, and it never asks for location, contacts, camera or microphone.</p>
+        <p>One copy can still leave the phone: if Android's own backup is on, the system may store the log in your Google account. Progress photos are left out of it.</p>
+      </div>
+      <table>
+        <thead><tr><th scope="col">Permission</th><th scope="col">What it is for</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">Internet, installing apps</th><td>Asks GitHub for the latest release and installs it when you agree. The daily check can be switched off.</td></tr>
+          <tr><th scope="row">Notifications, vibration, exact alarms, start with the phone</th><td>The end of a rest and your reminders, also after a restart.</td></tr>
+          <tr><th scope="row">Biometrics</th><td>The optional lock.</td></tr>
+          <tr><th scope="row">Health Connect: write workouts, read weight</th><td>Optional, off by default.</td></tr>
+        </tbody>
+      </table>
+    </section>
+
+    <section aria-labelledby="broke-title">
+      <h2 id="broke-title">What broke</h2>
+      <ul class="broke">
+        <li>
+          <h3>Reminders came late</h3>
+          <p class="rem">Android 14 and newer could hold back the end of a rest by over a minute and a reminder by up to an hour.</p>
+          <p class="add">Since 2.4.1 both run on exact alarms.</p>
+        </li>
+        <li>
+          <h3>A white flash on a dark screen</h3>
+          <p class="rem">With the app set to dark and the phone to light, coming back to the app showed a white screen first.</p>
+          <p class="add">The window now follows the theme set in the app.</p>
+        </li>
+        <li>
+          <h3>Version 2 would not install over version 1</h3>
+          <p class="rem">Version 1 was written in React Native, version 2 in Kotlin and signed with a new key. Android refuses to put one over the other.</p>
+          <p class="add">The history moves across in a backup file. <a href="https://github.com/konradxmalinowski/gymtracker#updating-from-the-expo-version-1x">Steps in the README</a></p>
+        </li>
+      </ul>
+    </section>
+
+    <section id="install" class="install" aria-labelledby="install-title">
+      <div>
+        <h2 id="install-title">Install it</h2>
+        <ol>
+          <li>Download the APK from the latest release on GitHub. The app is not on Google Play.</li>
+          <li>Open the file. Android asks once whether your browser may install apps.</li>
+          <li>Later versions come from inside the app: Profile &gt; Updates.</li>
+        </ol>
+        <p class="actions"><a class="button" href="https://github.com/konradxmalinowski/gymtracker/releases/latest">Download the APK</a></p>
+      </div>
+      <div>
+        <h3>Your history from Strong or Hevy</h3>
+        <p>Export your workouts there as a CSV file and open it in Profile &gt; Backup and import. The app matches exercises with its library and creates the ones it does not have. Nothing is saved until you confirm.</p>
+        <h3>Something does not work</h3>
+        <p><a href="https://github.com/konradxmalinowski/gymtracker/issues">Report it on GitHub</a>. Ideas, translations and code are welcome too.</p>
+      </div>
+    </section>
+  </main>
+
+  <footer><div class="wrap muted">
+    <span>Made by <a href="https://konrad.malinowski.ct8.pl/">Konrad Malinowski</a></span>
+    <span><a href="https://github.com/konradxmalinowski/gymtracker/blob/main/CHANGELOG.md">Changelog</a></span>
+    <span>Code: <a href="https://github.com/konradxmalinowski/gymtracker/blob/main/LICENSE">MIT</a>. Exercise library: <a href="https://github.com/konradxmalinowski/gymtracker/blob/main/THIRD_PARTY_NOTICES.md">sources and licences</a></span>
+  </div></footer>
+</body>
+</html>
