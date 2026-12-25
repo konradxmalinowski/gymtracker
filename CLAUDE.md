@@ -4,6 +4,8 @@ GymTracker: offline workout log, native Android (Kotlin, Compose, Material 3). O
 
 `docs/expo/` belongs to the Expo app that 2.0 replaced. Product background is still useful there; the architecture is not.
 
+`site/` is the [project page](https://konradxmalinowski.github.io/gymtracker/): plain HTML, CSS and one script, no build step, English in the root and Polish in `pl/`. `pages.yml` publishes it from `main`. `console.js` copies the workout screen, so a change to `Progression.kt`, `Tally.kt` or the dark theme belongs there too.
+
 ## Commands
 
 ```bash

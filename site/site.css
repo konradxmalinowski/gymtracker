@@ -1,0 +1,148 @@
+/* Base tokens follow konrad.malinowski.ct8.pl. The accent, the phone and the tally marks follow the app:
+   ui/theme/Theme.kt and docs/design.md, where one mark is one set and is never decoration. */
+:root {
+  color-scheme: light;
+  --bg: #f3f2ec; --surface: #fbfbf8; --ink: #17181a; --muted: #5d5f63; --line: #d7d5cc;
+  --accent: #0b6e7f; --accent-ink: #fff; --bad: #c4372c; --good: #12795a;
+  --font: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  --figures: "Roboto Condensed", sans-serif-condensed, "Arial Narrow", var(--font);
+  --r: 6px; --max: 72rem; --pad: 1.25rem;
+}
+*, *::before, *::after { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.6 var(--font); }
+a { color: inherit; text-underline-offset: 3px; }
+a:hover { color: var(--accent); }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+img { display: block; max-width: 100%; height: auto; }
+[hidden] { display: none !important; }
+h1, h2, h3 { line-height: 1.15; letter-spacing: -.02em; margin: 0 0 .75rem; text-wrap: balance; }
+h1 { font-size: clamp(2rem, 5vw, 3.4rem); }
+h2 { font-size: clamp(1.5rem, 3vw, 2rem); }
+h3 { font-size: 1.15rem; }
+p { margin: 0 0 1rem; max-width: 42rem; }
+.wrap { max-width: var(--max); margin: 0 auto; padding: 0 var(--pad); }
+.muted { color: var(--muted); }
+.skip { position: absolute; left: -999px; }
+.skip:focus { left: 1rem; top: 1rem; background: var(--surface); padding: .5rem; z-index: 9; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+header.top { border-bottom: 1px solid var(--line); }
+header.top .wrap { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 1.5rem; min-height: 3.5rem; }
+.name { display: inline-flex; align-items: center; gap: .6rem; min-height: 44px; font-weight: 700; letter-spacing: -.01em; text-decoration: none; }
+nav { display: flex; flex-wrap: wrap; gap: 0 1.25rem; font-size: .95rem; }
+nav a { display: inline-flex; align-items: center; min-height: 44px; color: var(--muted); text-decoration: none; }
+nav a:hover { text-decoration: underline; }
+
+section { padding: 3.5rem 0; border-top: 1px solid var(--line); scroll-margin-top: 1rem; }
+.hero { display: grid; grid-template-columns: minmax(0, 1fr) 20rem; gap: 2.5rem 4rem; align-items: center; padding: 2.5rem 0 4rem; border-top: 0; }
+.hero h1 { margin-bottom: 1.25rem; }
+.lead { font-size: 1.15rem; max-width: 36rem; }
+.actions { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem 1.5rem; margin: 1.75rem 0 1rem; }
+.actions a { display: inline-flex; align-items: center; min-height: 48px; }
+.button { padding: 0 1.25rem; border-radius: var(--r); background: var(--accent); color: var(--accent-ink); font-weight: 600; text-decoration: none; }
+.button:hover { background: var(--ink); color: var(--accent-ink); }
+.button:active { transform: translateY(1px); }
+.try { margin: 0; }
+.try figcaption { margin-top: .75rem; font-size: .9rem; line-height: 1.45; text-align: center; }
+
+/* The workout screen, in the app's dark theme */
+.phone { display: flex; flex-direction: column; width: 20rem; max-width: 100%; height: 39rem; margin: 0 auto; border: 8px solid var(--ink); border-radius: 2rem; overflow: hidden; background: #121418; color: #e9ecf1; line-height: 1.35; }
+.phone img { width: 100%; height: 100%; object-fit: cover; object-position: top; }
+.phone.live { height: auto; min-height: 39rem; }
+.phone p { margin: 0; max-width: none; }
+.phone button { border: 0; border-radius: var(--r); background: none; color: #5ccfe0; font: 600 .9rem/1 var(--font); min-height: 44px; padding: 0 .6rem; cursor: pointer; touch-action: manipulation; }
+.phone button:hover { background: #272c33; }
+.phone button:active { background: #30363f; }
+.phone :focus-visible { outline-color: #5ccfe0; outline-offset: -2px; }
+.fig { font-family: var(--figures); font-variant-numeric: tabular-nums; }
+.wo-top { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: .35rem .75rem; padding: 1rem .9rem .7rem; }
+.wo-title { font-size: 1.25rem; font-weight: 700; }
+.wo-volume { color: #aeb6c3; font-size: 1.05rem; }
+.wo-tally { grid-column: 1 / -1; display: flex; align-items: center; gap: .75rem; font-size: 1.05rem; font-weight: 600; }
+.wo-tally span { display: block; }
+.phone line { stroke: #8c95a3; stroke-width: 1.5; stroke-linecap: round; }
+.phone line.done { stroke: #5fd597; stroke-width: 3; }
+.wo-exercise { flex: 1; min-height: 0; padding-top: .6rem; border-top: 1px solid #30363f; background: #191c21; }
+.wo-name { padding: 0 .9rem; font-weight: 600; }
+.wo-quiet { padding: 0 .9rem; color: #aeb6c3; font-size: .85rem; }
+.wo-advice { display: flex; align-items: center; justify-content: space-between; gap: .5rem; min-height: 44px; padding: 0 .3rem 0 .9rem; font-size: .9rem; }
+.wo-sets { list-style: none; margin: 0; padding: 0; counter-reset: set; }
+.wo-sets li { display: grid; grid-template-columns: 1.1rem 1fr auto 18px; align-items: center; gap: .5rem; min-height: 36px; padding: 0 .9rem; color: #aeb6c3; font-size: .95rem; counter-increment: set; }
+.wo-sets li::before { content: counter(set); }
+.wo-sets b { font-size: 1.2rem; }
+.wo-sets .done b { color: #e9ecf1; }
+.wo-sets .now { background: #0a4a56; color: #c9edf3; }
+.wo-sets path { fill: none; stroke: #5fd597; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.wo-console { padding-bottom: .9rem; background: #1c2025; }
+.wo-rest { position: relative; display: flex; align-items: center; min-height: 47px; padding: 3px .3rem 0 .9rem; border-top: 1px solid #30363f; border-bottom: 1px solid #30363f; }
+.wo-rest i { position: absolute; inset: 0 0 auto; height: 3px; background: #5ccfe0; transform: scaleX(0); transform-origin: left; }
+.wo-clock { flex: 1; color: #aeb6c3; font-size: 1.5rem; font-weight: 700; }
+.resting .wo-clock { color: #5ccfe0; }
+.wo-now { display: flex; align-items: baseline; justify-content: space-between; gap: .5rem; padding: .6rem .9rem; }
+.wo-now span { color: #aeb6c3; }
+.wo-dials { display: grid; grid-template-columns: 1fr 1fr; gap: .6rem; padding: 0 .9rem; }
+.wo-dials > div { display: grid; grid-template-columns: 1fr 1fr; gap: .35rem; }
+.wo-dials p { grid-column: 1 / -1; display: flex; align-items: baseline; justify-content: center; gap: .35rem; padding: .35rem 0; border-radius: var(--r); background: #30363f; color: #c3cad5; font-size: .85rem; }
+.wo-dials output { color: #fff; font-size: 1.6rem; font-weight: 700; line-height: 1.15; }
+.wo-dials button { background: #272c33; color: #e9ecf1; font-family: var(--figures); font-size: 1.05rem; }
+.wo-dials button:hover { background: #30363f; }
+.wo-dials button:active { background: #39414e; }
+.phone .wo-log { display: block; width: calc(100% - 1.8rem); min-height: 48px; margin: .6rem .9rem 0; background: #5ccfe0; color: #00363f; font-size: 1rem; }
+.phone .wo-log:hover { background: #7dd9e7; }
+.phone .wo-log:active { background: #45bccd; }
+.phone .wo-log:focus-visible { outline-color: #fff; }
+.wo-sets .total { display: flex; justify-content: space-between; min-height: 44px; border-top: 1px solid #30363f; color: #e9ecf1; font-family: var(--font); }
+.wo-sets .total::before { content: none; }
+.wo-sets .total:first-child { margin-top: .75rem; }
+.finished .wo-advice, .finished .wo-dials, .finished .wo-rest, .finished .wo-now { display: none; }
+
+.screens { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-template-rows: auto auto auto; gap: 0 3rem; list-style: none; margin: 2rem 0 0; padding: 0; }
+.screens li { display: grid; grid-row: span 3; grid-template-rows: subgrid; }
+.screens img { width: 17rem; margin-top: .5rem; border: 6px solid var(--ink); border-radius: 1.7rem; background: #121418; }
+.swipe-hint { display: none; }
+
+dl.more { display: grid; grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr)); gap: 1.5rem 2rem; margin: 1.5rem 0 0; }
+dl.more div { border-top: 1px solid var(--line); padding-top: .6rem; }
+dt { font-weight: 600; }
+dd { margin: .15rem 0 0; color: var(--muted); }
+
+.permissions { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 1.5rem 4rem; align-items: start; }
+table { width: 100%; border-collapse: collapse; }
+th, td { padding: .75rem 1rem .75rem 0; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
+thead th { padding-top: 0; color: var(--muted); font-weight: 400; }
+tbody th { width: 40%; font-weight: 600; }
+
+.broke { display: grid; gap: 1.75rem; list-style: none; margin: 1.5rem 0 0; padding: 0; }
+.broke li { display: grid; grid-template-columns: minmax(0, 4fr) minmax(0, 8fr); gap: 0 2rem; }
+.broke h3 { grid-row: span 2; }
+.broke p { position: relative; margin: 0 0 .35rem; padding-left: 1.4rem; }
+.broke p::before { position: absolute; left: 0; font-family: var(--mono); font-weight: 700; }
+.broke .rem::before { content: "-" / ""; color: var(--bad); }
+.broke .add::before { content: "+" / ""; color: var(--good); }
+
+.install { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); gap: 2rem 4rem; }
+.install ol { margin: 0; padding-left: 1.4rem; }
+.install li { padding: .35rem 0 .35rem .25rem; }
+.install li::marker { font-weight: 700; }
+.install h3 { margin-top: .4rem; }
+
+footer { border-top: 1px solid var(--line); padding: 1.5rem 0 2.5rem; }
+footer .wrap { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .5rem 1.5rem; }
+
+@media (max-width: 860px) {
+  .hero { grid-template-columns: minmax(0, 1fr); gap: 2.5rem; }
+  .permissions, .install { grid-template-columns: minmax(0, 1fr); }
+  .swipe-hint { display: block; color: var(--muted); margin: 0; }
+  .screens { grid-auto-flow: column; grid-template-columns: none; grid-auto-columns: min(19rem, 84%); gap: 0 1.5rem; margin: 1rem calc(-1 * var(--pad)) 0; padding: 0 var(--pad) 1rem; overflow-x: auto; scroll-snap-type: x mandatory; scroll-padding: 0 var(--pad); overscroll-behavior-x: contain; }
+  .screens li { scroll-snap-align: start; }
+}
+@media (max-width: 600px) {
+  :root { --pad: 1rem; }
+  nav { gap: 0 1rem; font-size: .9rem; }
+  section { padding: 2.5rem 0; }
+  .hero { padding: 1.75rem 0 2.5rem; }
+  .lead { font-size: 1.05rem; }
+  .broke li { grid-template-columns: minmax(0, 1fr); }
+}

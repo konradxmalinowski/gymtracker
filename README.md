@@ -4,7 +4,7 @@ Offline workout log for Android. Plans, sets, rest timer, records, body measurem
 
 [![CI](https://github.com/konradxmalinowski/gymtracker/actions/workflows/ci.yml/badge.svg)](https://github.com/konradxmalinowski/gymtracker/actions/workflows/ci.yml)
 
-**[Download the latest APK](https://github.com/konradxmalinowski/gymtracker/releases/latest)** (Android 8.0 or newer)
+**[Download the latest APK](https://github.com/konradxmalinowski/gymtracker/releases/latest)** (Android 8.0 or newer), or try the workout screen on the [project page](https://konradxmalinowski.github.io/gymtracker/).
 
 <p>
   <img src="docs/screenshots/today.png" width="24%" alt="Today: the next workout with its exercises, and this week">
